@@ -1,6 +1,6 @@
 # Taste Map
 
-A star chart of 7,006 anime and 2,402 manga. Pick a few you love and it joins them into a constellation, then suggests what to try next and says why.
+A star chart of 6,970 anime and 2,396 manga. Pick a few you love and it joins them into a constellation, then suggests what to try next and says why.
 
 ![Taste Map](screenshots/taste-map.png)
 
@@ -16,23 +16,24 @@ Add `#manga` to the address for the manga page.
 
 ## What it does
 
-- Suggests shows from what fans of your favourites also liked, learned from 238,492 people. Shows too new for that, and all manga, are matched by theme. Shows that aren't out yet are never suggested.
+- Suggests shows from what fans of your favourites also liked, learned from 238,492 people. Shows too new for that, and all manga, are matched by theme. Shows that aren't out yet are never suggested, and a later part such as Boruto only once you have the first series.
 - Import a MyAnimeList export file, an AniList username, or a pasted list of titles. AniList usernames only work on your own copy.
 - "Add a friend" compares tastes and suggests shows for a watch party. A friend code is text that holds someone's favourites; nothing is stored online.
 - Filters, a surprise slider, and which chapter to read after the anime.
+- Each theme match names a firm theme, one that at least two of the dataset's tags agree on, that fewer than a fifth of titles have. A weak match isn't shown.
 - Covers are drawn from each show's themes. Real AniList covers are an option, off by default, on your own copy only.
 
 ## How good are the suggestions?
 
-Tested on 668 people whose ratings weren't used to learn from or to choose settings. It saw ten of each person's favourites and suggested ten more. "Liked" means the person had already rated the show above their own middle score, so a good show they haven't seen counts as a miss.
+Tested on 664 people whose ratings weren't used to learn from or to choose settings. It saw ten of each person's favourites and suggested ten more. "Liked" means the person had already rated the show above their own middle score, so a good show they haven't seen counts as a miss.
 
 | Suggestions | Liked, out of 10 | Different shows it suggested |
 |---|---|---|
-| Random | 0.15 | 2,958 |
-| Matching themes only | 2.11 | 401 |
+| Random | 0.13 | 2,981 |
+| Matching themes only | 2.12 | 408 |
 | Before, with ratings up to 2016 | 2.82 | 394 |
-| Most popular shows | 3.25 | 17 |
-| **Now, with ratings up to 2025** | **3.79** | 430 |
+| Most popular shows | 3.29 | 16 |
+| **Now, with ratings up to 2025** | **3.78** | 427 |
 
 About one place in ten goes to a show from 2025 or later that the ratings don't know yet, matched by theme. Those can't score in this test, so the real figure may be higher. The manga page has no ratings behind it and matches by theme alone.
 
@@ -43,16 +44,19 @@ About one place in ten goes to a show from 2025 or later that the ratings don't 
 - `web/tools/evaluate.ts` scores suggestions on real ratings: from `web`, run `npx tsx tools/evaluate.ts ratings.csv`. The ratings file isn't included. It needs `user_id,anime_id,rating` columns with MyAnimeList IDs.
 - `npm run import` downloads the anime dataset (60 MB) and rebuilds the catalogue. `npm run import 3000` keeps fewer shows. To get a newer week, delete `web/data/anime-offline-database.json` first.
 - `npm run describe you@example.com 500` adds short plot summaries from Wikipedia to 500 shows that have none. Then run `npm run import` and `npm run build`. It has only been tried against stand-in servers.
-- `web/tools/blurbs.json` holds 1,042 written descriptions by AniList ID. Add yours there, then run `npm run import`, `npm run import:manga` and `npm run build`.
+- `web/tools/blurbs.json` holds 1,035 written descriptions by AniList ID. Add yours there, then run `npm run import`, `npm run import:manga` and `npm run build`.
 - `npm run import:manga` rebuilds the manga list. Run it after `npm run import`. It takes every anime tagged as based on a comic, adds creators, start years and wording from `web/tools/manga-facts.json`, then adds 184 comics from `web/tools/manga-extra.json`.
 - `npm run build:static` makes `web/dist-static`, a copy with no server or share links. Put it on any static host. `_headers` holds the security headers for Netlify or Cloudflare Pages; other hosts need them set by hand.
 - For browser tests: `npm run build:test`, `npm start`, then `python3 web/browser.py` in another terminal. Restart `npm start` between runs, because the tests use up the limit on new share links.
 
 ## Known gaps
 
-- Manga creators, start years and descriptions were written from general knowledge and not checked against a source. 692 of the 2,402 name a creator, and 741 have a written description. The rest get an automatic summary.
+- Manga creators, start years and descriptions were written from general knowledge and not checked against a source. 692 of the 2,396 name a creator, and 740 have a written description. The rest get an automatic summary.
 - Manga entries that came from an anime use the anime's themes, so a few may fit the show better than the comic.
 - The live AniList import and Wikipedia summaries were tested with stand-in servers only.
+- A theme is firm when at least two of a title's tags name it. A title with fewer than two firm themes counts its first three as firm, so some stray themes still count there.
+- Series whose parts start with different words are joined by hand, by AniList ID, in `web/tools/import-anime.ts`. Only the 1,000 best-known titles were checked, so less-known series can still be split.
+- Cover pictures were checked by hand for the 100 best-known titles on each page only.
 
 ## Data and credit
 

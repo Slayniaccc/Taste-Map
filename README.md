@@ -2,6 +2,8 @@
 
 A star chart of 6,970 anime and 2,396 manga. Pick a few you love and it joins them into a constellation, then suggests what to try next and says why.
 
+Try it at https://slayniaccc.github.io/Taste-Map/. That copy has no share links.
+
 ![Taste Map](screenshots/taste-map.png)
 
 ## Run it
@@ -47,6 +49,7 @@ About one place in ten goes to a show from 2025 or later that the ratings don't 
 - `web/tools/blurbs.json` holds 1,035 written descriptions by AniList ID. Add yours there, then run `npm run import`, `npm run import:manga` and `npm run build`.
 - `npm run import:manga` rebuilds the manga list. Run it after `npm run import`. It takes every anime tagged as based on a comic, adds creators, start years and wording from `web/tools/manga-facts.json`, then adds 184 comics from `web/tools/manga-extra.json`.
 - `npm run build:static` makes `web/dist-static`, a copy with no server or share links. Put it on any static host. `_headers` holds the security headers for Netlify or Cloudflare Pages; other hosts need them set by hand.
+- Each push to `main` builds that copy and publishes it to GitHub Pages, through `.github/workflows/pages.yml`. In the repository's Pages settings, the source must be GitHub Actions.
 - For browser tests: `npm run build:test`, `npm start`, then `python3 web/browser.py` in another terminal. Restart `npm start` between runs, because the tests use up the limit on new share links.
 
 ## Known gaps
@@ -57,6 +60,7 @@ About one place in ten goes to a show from 2025 or later that the ratings don't 
 - A theme is firm when at least two of a title's tags name it. A title with fewer than two firm themes counts its first three as firm, so some stray themes still count there.
 - Series whose parts start with different words are joined by hand, by AniList ID, in `web/tools/import-anime.ts`. Only the 1,000 best-known titles were checked, so less-known series can still be split.
 - Cover pictures were checked by hand for the 100 best-known titles on each page only.
+- GitHub Pages doesn't let a site set its own headers, so the copy there runs without the security headers in `_headers`.
 
 ## Data and credit
 

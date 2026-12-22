@@ -25,7 +25,7 @@ const slug = (s: string) => s.normalize("NFKD").toLowerCase().replace(/['’.!?]
 /** "Attack on Titan" rather than "Shingeki no Kyojin": Anime-Planet's address is usually the English name. */
 function name(x: Raw): string {
   const s = x.sources.find((u) => u.includes("anime-planet.com"))?.split("/").pop();
-  const all = [x.title, ...x.synonyms], exact = all.filter((t) => slug(t) === s), same = exact.length ? exact : all.filter((t) => s && slug(t).replace(/-/g, "") === s.replace(/-/g, ""));
+  const all = [x.title, ...x.synonyms], exact = all.filter((t) => slug(t) === s), same = exact.length ? exact : all.filter((t) => s && [t, t.replace(/\+/g, " plus ")].some((u) => slug(u).replace(/-/g, "") === s.replace(/-/g, "")));   // "3.0+1.0" is "3-0-plus-1-0" there
   const mixed = (t: string) => /[a-z]/.test(t) && /[A-Z]/.test(t);                  // "The Promised Neverland" over "THE PROMISED NEVERLAND"
   const pick = same.find((t) => t === x.title && mixed(t)) ?? same.find((t) => mixed(t) && / - /.test(t) === false) ?? same.find(mixed) ?? same[0] ?? x.title;
   const found = pick.replace(/^[\u3040-\u30ff\u4e00-\u9fff]+\s+(?=[A-Z])/, "").replace(/\s*[-–]?\s*[\u0e00-\u0e7f\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af].*$/, "").trim() || x.title;
@@ -43,6 +43,39 @@ const at = new Map(usable.flatMap((x, i) => x.sources.map((u): [string, number] 
 const parent = usable.map((_, i) => i);
 const root = (i: number): number => { while (parent[i] !== i) i = parent[i] = parent[parent[i]!]!; return i; };
 usable.forEach((x, i) => { for (const u of x.relatedAnime) { const j = at.get(u); if (j !== undefined && sameSeries(x.title, usable[j]!.title)) parent[root(i)] = root(j); } });
+/** Parts of one series whose names don't start alike, by AniList id, first part first. Separate stories and crossovers stay apart. */
+const JOIN: [number, ...number[]][] = [
+  [5081, 11597, 17074, 21262, 21520, 100815, 9260],   // Monogatari, from Bakemonogatari to Kizumonogatari
+  [6746, 20652, 20879, 20880],                        // Durarara!! and the three X2 arcs
+  [2759, 3786],                                       // Evangelion: 1.0 to 3.0+1.0. Neon Genesis Evangelion is another telling.
+  [20, 16870],                                        // Naruto and The Last
+  [3455, 9181],                                       // To LOVE-Ru
+  [350, 352],                                         // Ojamajo Doremi
+  [22, 11371, 113254],                                // The Prince of Tennis, II and Ryoma!
+  [1491, 1302],                                       // Galaxy Express 999 and Adieu
+  [287, 87501, 124195],                               // Baki The Grappler, Baki and Son of Ogre
+  [108463, 159074],                                   // Toilet-Bound and After-School Hanako-kun
+  [126403, 140175],                                   // Link Click and The Daily Life in Lightime
+  [20912, 194116],                                    // Sound! Euphonium and the Final Movie
+  [14741, 19021],                                     // Love, Chunibyo & Other Delusions and Rikka Version
+  [101280, 116741, 146503],                           // That Time I Got Reincarnated as a Slime, The Slime Diaries and Ramiris Saved
+  [467, 468],                                         // Ghost in the Shell and Innocence
+  [1650, 3067, 3069],                                 // Space Battleship Yamato, Farewell and Be Forever
+  [2605, 3228, 4872, 6377],                           // Sayonara Zetsubou Sensei
+  [16732, 20654],                                     // Kinmoza!
+  [129, 130],                                         // Saiyuki and RELOAD
+  [331, 332],                                         // Mahoujin Guru Guru and Doki Doki Legend
+  [1087, 2098],                                       // Kimagure Orange Road and New Kimagure Orange Road
+  [2548, 2558],                                       // Little Women and Jo's Boys
+  [2150, 2313],                                       // Delightful Moomin Family and Comet in Moominland
+  [4060, 4061],                                       // Grimm's Fairy Tale Classics and the second series
+];
+const entry = (id: number) => { const i = at.get(`https://anilist.co/anime/${id}`); if (i === undefined) throw new Error(`Nothing usable to join for AniList ${id}`); return i; };
+for (const [first, ...rest] of JOIN) for (const id of rest) parent[root(entry(id))] = root(entry(first));
+const JOINED = new Set(JOIN.flat());
+/** Later parts that keep their own star but make no sense as a first step: suggested only to people who have the first series. */
+const AFTER: Record<number, number> = { 97938: 20 /* Boruto after Naruto */, 118399: 249 /* Yashahime after InuYasha */, 185736: 21459 /* My Hero Academia: Vigilantes */, 190327: 14719 /* JoJo: Steel Ball Run */, 143327: 185 /* MF Ghost after Initial D */,
+  162890: 918 /* Gintama: Mr. Ginpachi's Zany Class */, 104051: 9756 /* Magia Record after Madoka Magica */, 21855: 157 /* UQ Holder! after Negima! */ };
 const groups = new Map<number, Raw[]>();
 usable.forEach((x, i) => { const k = root(i); groups.set(k, [...(groups.get(k) ?? []), x]); });
 /** Each theme with how many of the show's tags name it, most first: one stray tag shouldn't describe a show. */
@@ -75,10 +108,10 @@ const idOf = (x: Raw) => Number(x.sources.find((s) => s.includes("anilist.co"))!
 const title = (x: Raw) => name(x).replace(/ \(TV\)$/, "").replace(/ +([!?])/g, "$1");
 /** Sexual comedies about children or siblings. The dataset doesn't tag them as adult. */
 const BLOCKED = /^(kiss-x-sis|kodomo-no-jikan|astarotte|recently-my-sister|moetan|kyou-no-5|listen-to-me-girls|gushing-over-magical|magikano|dance-in-the-vampire|onii-chan-dakedo|i-dont-like-you-at-all-big)/;
-/** Other names worth finding a show by: its Japanese title, and its sequels and films ("Naruto: Shippuden"). */
+/** Other names worth finding a show by: its Japanese title, and its sequels and films ("Naruto: Shippuden"). Parts joined by hand come first, as they once had stars of their own. */
 function others(main: string, x: Raw, members: Raw[]): string[] {
-  const seen = new Set([slug(main)]);
-  return [x.title, ...[...members].sort((a, b) => fame(b) - fame(a)).flatMap((m) => [title(m), m.title])].filter((t) => { const k = slug(t).replace(/-(\d+|i+|part-\d+|(\d+(st|nd|rd|th)-)?season(-\d+)?)$/, ""); return k !== "" && t.length < 70 && !seen.has(k) && seen.add(k); }).slice(0, 8);
+  const seen = new Set([slug(main)]), joined = (m: Raw) => Number(JOINED.has(idOf(m)));
+  return [x.title, ...[...members].sort((a, b) => joined(b) - joined(a) || fame(b) - fame(a)).flatMap((m) => [title(m), m.title])].filter((t) => { const k = slug(t).replace(/-(\d+|i+|part-\d+|(\d+(st|nd|rd|th)-)?season(-\d+)?)$/, ""); return k !== "" && t.length < 70 && !seen.has(k) && seen.add(k); }).slice(0, 8);
 }
 /** What the show was adapted from, if that was a comic. import-manga.ts uses this. */
 function origin(x: Raw): string | undefined {
@@ -100,12 +133,14 @@ const out = shows.flatMap(({ x, members, seasons, tags, firm }) => {
   if (good.length < 4 || seen.has(key) || BLOCKED.test(key)) return [];      // the dataset doesn't link every season
   seen.set(key, id);
   const much = size(x, members), kinds = good.filter((t) => !GENRES.has(t)), sure = firmCount(kinds.filter((t) => firm.has(t)).length);
-  return [{ id, title: main, alt: others(main, x, members), facts: much.soon ? `Not out yet. ${facts(x, seasons)}` : facts(x, seasons), origin: origin(x), ...much, ...(own ? { text: own.text } : wiki?.text && { text: wiki.text, page: wiki.page }), genres: good.filter((t) => GENRES.has(t)).map((t) => t[0]!.toUpperCase() + t.slice(1)), tags: kinds.map((n, i) => ({ name: n, rank: i < sure ? FIRM : STRAY, spoiler: SPOILER.has(n) })), prequelId: null }];
+  return [{ id, title: main, alt: others(main, x, members), facts: much.soon ? `Not out yet. ${facts(x, seasons)}` : facts(x, seasons), origin: origin(x), ...much, ...(own ? { text: own.text } : wiki?.text && { text: wiki.text, page: wiki.page }), genres: good.filter((t) => GENRES.has(t)).map((t) => t[0]!.toUpperCase() + t.slice(1)), tags: kinds.map((n, i) => ({ name: n, rank: i < sure ? FIRM : STRAY, spoiler: SPOILER.has(n) })), prequelId: AFTER[id] ?? null }];
 });
+const kept = new Set(out.map((s) => s.id));
+for (const [later, first] of Object.entries(AFTER)) if (kept.has(Number(later)) && !kept.has(first)) throw new Error(`${later} waits for ${first}, which isn't kept`);
 writeFileSync("data/catalogue.json", JSON.stringify(out));
 // Which AniList and MyAnimeList entries belong to each series, so an imported list with "Season 3" on it finds the right star.
 const numbers = (g: Raw[], site: string) => [...new Set(g.flatMap((x) => x.sources.filter((s) => s.includes(site)).map((s) => Number(s.split("/").pop()))))].filter((n) => n > 0);
-const kept = new Set(out.map((s) => s.id)), rows = shows.filter((s) => kept.has(idOf(s.x)));
+const rows = shows.filter((s) => kept.has(idOf(s.x)));
 mkdirSync("public", { recursive: true });
 writeFileSync("public/ids.json", JSON.stringify({ version: 1, anilist: rows.map((s) => [idOf(s.x), ...numbers(s.members, "anilist.co").filter((n) => n !== idOf(s.x))]), mal: rows.map((s) => [idOf(s.x), ...numbers(s.members, "myanimelist.net")]) }));
 console.log(`${all.length} entries → ${usable.length} usable → ${groups.size} franchises → kept ${out.length}`);

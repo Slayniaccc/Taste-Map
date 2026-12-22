@@ -41,8 +41,8 @@ export function suggest(ready: Ready, people: Person[], filter: Filter = EVERYTH
   if (!links || share === 0) return byTheme(ready, people, filter, surprise, limit);
   const fans = byFans(ready, links, people, filter, surprise, limit), slots = Math.min(fans.length, Math.max(1, Math.round(limit * (ready.trust ?? 0.7) * share))), first = fans.slice(0, slots), taken = new Set(first.map((r) => r.id));
   // When the ratings know all your favourites, the other places go to shows that came out too late to be in them.
-  const titles = new Set(ready.shows.map((s) => s.title.toLowerCase())), late = (s: Show) => !links.has(s.id) && (facts.get(s.id)!.year ?? 0) >= (ready.until ?? 0);
-  const fresh = { ...ready, shows: ready.shows.filter((s) => (share < 1 || late(s)) && !laterPart(s.title, titles)) };
+  const late = (s: Show) => !links.has(s.id) && (facts.get(s.id)!.year ?? 0) >= (ready.until ?? 0);
+  const fresh = { ...ready, shows: ready.shows.filter((s) => share < 1 || late(s)) };
   let rest = byTheme(fresh, people, filter, surprise, limit).filter((r) => !taken.has(r.id)).slice(0, limit - slots);
   if (rest.length < limit - slots) { const more = [...fans.slice(slots), ...byTheme(ready, people, filter, surprise, 2 * limit)], got = new Set([...taken, ...rest.map((r) => r.id)]); for (const r of more) if (rest.length < limit - slots && !got.has(r.id)) { got.add(r.id); rest = [...rest, r]; } }
   // Spread the theme matches through the list instead of leaving them at the end.
@@ -51,14 +51,14 @@ export function suggest(ready: Ready, people: Person[], filter: Filter = EVERYTH
   return out;
 }
 
-/** "JoJo's Bizarre Adventure: Steel Ball Run" comes after a show that has its own place on the chart, so it's nowhere to start. */
-const laterPart = (title: string, titles: Set<string>) => { const start = title.split(/: | [-–] /)[0]!.toLowerCase(); return start !== title.toLowerCase() && titles.has(start); };
+/** A later part such as Boruto is nowhere to start, so it only goes to a group where everyone has the first series among their favourites or seen. */
+const inOrder = ({ prequelId: first }: Show, group: Person[]) => first === null || group.every((p) => p.picks.includes(first) || p.seen.includes(first));
 
 /** What fans of these favourites also liked. For a group, the least keen person counts most. */
 function byFans({ shows, facts, byId, vectors }: Ready, links: Links, people: Person[], filter: Filter, surprise: number, limit: number): Pick[] {
   const group = people.filter((p) => p.picks.length > 0), seen = new Set(people.flatMap((p) => [...p.picks, ...p.seen]));
   const each = group.map((p) => { const sum = new Map<number, { w: number; from: number; best: number }>(); for (const id of p.picks) for (const [to, w] of links.get(id)?.also ?? []) { const r = sum.get(to) ?? { w: 0, from: id, best: 0 }; r.w += w; if (w > r.best) { r.best = w; r.from = id; } sum.set(to, r); } return sum; });
-  const wanted = new Set(each.flatMap((m) => [...m.keys()])), pool = shows.filter((s) => wanted.has(s.id) && !seen.has(s.id) && passes(facts.get(s.id)!, filter));
+  const wanted = new Set(each.flatMap((m) => [...m.keys()])), pool = shows.filter((s) => wanted.has(s.id) && !seen.has(s.id) && passes(facts.get(s.id)!, filter) && inOrder(s, group));
   const top = each.map((m) => Math.max(1e-9, ...pool.map((s) => m.get(s.id)?.w ?? 0))), near = pool.map((s) => group.map((p) => similarToPicks(s.id, p.picks, vectors))), most = group.map((_, p) => Math.max(1e-9, ...near.map((n) => n[p]?.score ?? 0)));
   return pool.map((s, i) => {
     // Someone whose favourites have no link to this show falls back to its themes, at half strength.
@@ -75,7 +75,7 @@ export function byTheme({ shows, facts, byId, vectors }: Ready, people: Person[]
   if (group.length === 0) return [];
   const seen_ = new Set(people.flatMap((p) => [...p.picks, ...p.seen]));          // skip anything anyone has seen
   const rows = shows.flatMap((s, i) => {
-    if (seen_.has(s.id) || !passes(facts.get(s.id)!, filter)) return [];
+    if (seen_.has(s.id) || !passes(facts.get(s.id)!, filter) || !inOrder(s, group)) return [];
     const each = group.map((p) => similarToPicks(s.id, p.picks, vectors));
     if (each.some((a) => a === null)) return [];
     const nearest = each.map((a) => similarity(vectors.get(s.id)!, vectors.get(a!.because[0]!)!));

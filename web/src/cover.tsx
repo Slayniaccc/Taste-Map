@@ -49,8 +49,27 @@ const FOR = new Map(Object.entries({
   gear: "steampunk,time loops", anchor: "pirates,mermaids,swimming", bowl: "food", moon: "vampires,urban fantasy,Psychological", cards: "card games,gambling,shogi", burst: "slapstick,parody,surreal humour,Comedy", brush: "art,photography", clock: "time travel", glove: "boxing,martial arts,delinquents,training,tournaments,mafia,rivalry", wheel: "racing", city: "cyberpunk,dystopia,post-apocalyptic,video games,virtual worlds,bullying,medicine",
 }).flatMap(([picture, themes]) => themes.split(",").map((t): [string, string] => [t, picture])));
 
+/** Picked by hand for the best-known titles, where their themes lead to an odd picture. By id, on both pages. */
+const CHOSEN: Record<number, string> = {
+  21: "anchor" /* One Piece */, 1251: "anchor" /* Nadia: Secret of Blue Water */, 2890: "anchor" /* Ponyo */,
+  45: "sword" /* Rurouni Kenshin */, 20: "sword" /* Naruto */, 249: "sword" /* InuYasha */, 918: "sword" /* Gintama */, 20789: "sword" /* The Seven Deadly Sins */, 11757: "sword" /* Sword Art Online */, 355: "sword" /* Shakugan no Shana */, 356: "sword" /* Fate/stay night */, 151970: "sword" /* Shangri-La Frontier */,
+  16498: "castle" /* Attack on Titan */, 431: "castle" /* Howl's Moving Castle */, 20920: "castle" /* DanMachi */, 513: "castle" /* Laputa: Castle in the Sky */, 101280: "castle" /* That Time I Got Reincarnated as a Slime */, 109979: "castle" /* The Boy and the Heron */,
+  572: "hill" /* Nausicaa */, 486: "hill" /* Kino's Journey */, 97986: "hill" /* Made in Abyss */, 98444: "hill" /* Laid-Back Camp */,
+  1689: "flower" /* 5 Centimeters Per Second */, 578: "flower" /* Grave of the Fireflies */, 7711: "flower" /* Arrietty */, 415: "flower" /* My Neighbors the Yamadas */, 1704920619: "flower" /* A Bride's Story */, 20954: "flower" /* A Silent Voice */,
+  121: "gear" /* Fullmetal Alchemist */, 16662: "gear" /* The Wind Rises */, 105333: "gear" /* Dr. Stone */,
+  512: "wand" /* Kiki's Delivery Service */, 232: "wand" /* Cardcaptor Sakura */, 6702: "wand" /* Fairy Tail */,
+  21459: "bolt" /* My Hero Academia */, 1293: "bolt" /* Urusei Yatsura */, 6213: "bolt" /* A Certain Scientific Railgun */, 105310: "bolt" /* Fire Force */,
+  1254: "glove" /* Saint Seiya */, 21087: "glove" /* One Punch Man */, 967: "glove" /* Fist of the North Star */,
+  6045: "heart" /* Kimi ni Todoke */, 101921: "heart" /* Kaguya-sama */, 103572: "heart" /* The Quintessential Quintuplets */, 24: "heart" /* School Rumble */,
+  108268: "book" /* Ascendance of a Bookworm */, 21827: "book" /* Violet Evergarden */, 97940: "book" /* Black Clover */, 133965: "book" /* Komi Can't Communicate */,
+  164: "mask" /* Princess Mononoke */, 1808126332: "mask" /* Homunculus */, 20605: "mask" /* Tokyo Ghoul */,
+  1340139880: "moon" /* Goodnight Punpun */, 1845772697: "moon" /* Tomie */, 1937614519: "moon" /* Remina */, 151514: "moon" /* Orb: On the Movements of the Earth */,
+  1: "rocket" /* Cowboy Bebop */, 433: "rocket" /* The Place Promised in Our Early Days */,
+  2756: "cat" /* Yobi, the Five Tailed Fox */, 934: "ghost" /* Higurashi */, 2579: "clock" /* Willy Fog */, 966: "burst" /* Crayon Shin-chan */, 1202938227: "burst" /* Yotsuba&! */, 1969463520: "brush" /* Billy Bat */, 1371: "gate" /* Phoenix */,
+};
+
 /** These say the most about a title, so they win wherever they are on its list. */
-const TELLING = new Set("basketball,baseball,football,volleyball,tennis,racing,boxing,swimming,idols,bands,magical girls,mecha,card games,shogi,gambling,food,ninja,samurai,pirates,vampires,detectives,time travel,time loops,exorcism,steampunk,cyberpunk,yokai".split(","));
+const TELLING = new Set("basketball,baseball,football,volleyball,tennis,team sports,racing,boxing,swimming,idols,bands,magical girls,mecha,card games,shogi,gambling,food,ninja,samurai,pirates,vampires,detectives,time travel,time loops,exorcism,steampunk,cyberpunk,yokai".split(","));
 /** Half of everything is set in a school. Use these only when nothing more telling fits. */
 const COMMON = new Set("school,school clubs,coming of age,friendship,family,super powers,magic,monsters,robots,college,Historical,historical".split(","));
 
@@ -60,15 +79,19 @@ const PAPERS: Record<Page, [paper: string, shape: string, ink: string][]> = {
 };
 const mix = (id: number, k: number) => { const x = Math.imul(id ^ (k * 0x9e3779b1), 0x85ebca6b) >>> 0; return ((x ^ (x >>> 15)) >>> 0) / 4294967296; };
 
-export function pictureFor(s: Pick<MapShow, "genres" | "tags">): string {
-  const all = [...s.tags, ...s.genres].filter((t) => FOR.has(t));
+export function pictureFor(s: Pick<MapShow, "id" | "genres" | "tags" | "firm">, hidden: string[] = []): string {
+  const chosen = CHOSEN[s.id];
+  if (chosen) return chosen;
+  const fits = (themes: string[]) => themes.filter((t) => FOR.has(t) && !hidden.includes(t));
+  // One stray tag can put "food" on a pirate story, so only firm themes choose, unless none of them has a picture.
+  const firm = fits([...s.tags.slice(0, s.firm), ...s.genres]), all = firm.length ? firm : fits(s.tags);
   return FOR.get(all.find((t) => TELLING.has(t)) ?? all.find((t) => !COMMON.has(t)) ?? all[0] ?? "") ?? "burst";
 }
 
 export function Cover({ show, page, real, hidden }: { show: MapShow; page: Page; real?: string; hidden: string[] }) {
   const [broken, setBroken] = useState(false);
   if (real && !broken) return <img className="cover" src={real} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />;
-  const papers = PAPERS[page], [paper, shape, ink] = papers[Math.floor(mix(show.id, 1) * papers.length)]!, [solid, detail] = PICTURES[pictureFor({ genres: show.genres, tags: show.tags.filter((t) => !hidden.includes(t)) })]!;
+  const papers = PAPERS[page], [paper, shape, ink] = papers[Math.floor(mix(show.id, 1) * papers.length)]!, [solid, detail] = PICTURES[pictureFor(show, hidden)]!;
   const behind = Math.floor(mix(show.id, 2) * 5), size = 0.92 + mix(show.id, 3) * 0.3, tilt = Math.round((mix(show.id, 4) - 0.5) * 26), x = 40 + (mix(show.id, 5) - 0.5) * 12, y = 58 + (mix(show.id, 6) - 0.5) * 18;
   return (
     <svg className="cover" viewBox="0 0 80 114" aria-hidden="true" focusable="false">

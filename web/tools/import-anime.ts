@@ -2,6 +2,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { WikiText } from "./premise";
 import { SPOILER } from "./spoilers";
+import { FIRM, firmCount, STRAY } from "../src/taste";
 type Raw = { sources: string[]; title: string; type: string; episodes: number; status: string; animeSeason: { year?: number }; score: { median: number; arithmeticMean: number } | null; synonyms: string[]; studios: string[]; tags: string[]; relatedAnime: string[] };
 const URL_ = "https://github.com/cedya77/anime-offline-database/releases/latest/download/anime-offline-database-minified.json";
 const FILE = "data/anime-offline-database.json", want = Number(process.argv[2] ?? 12000);
@@ -44,10 +45,10 @@ const root = (i: number): number => { while (parent[i] !== i) i = parent[i] = pa
 usable.forEach((x, i) => { for (const u of x.relatedAnime) { const j = at.get(u); if (j !== undefined && sameSeries(x.title, usable[j]!.title)) parent[root(i)] = root(j); } });
 const groups = new Map<number, Raw[]>();
 usable.forEach((x, i) => { const k = root(i); groups.set(k, [...(groups.get(k) ?? []), x]); });
-/** Themes named by several sources come first: one stray tag shouldn't describe a show. */
+/** Each theme with how many of the show's tags name it, most first: one stray tag shouldn't describe a show. */
 const themes = (x: Raw) => { const n = new Map<string, number>(); for (const t of x.tags) { const to = FOLD.get(t); if (to) n.set(to, (n.get(to) ?? 0) + 1); } 
   const sporty = n.has("sports") || n.has("team sports");
-  return [...n].filter(([t, k]) => (k > 2 || t !== "gender bending") && (sporty || !SPORT.has(t))).sort((a, b) => b[1] - a[1]).map(([t]) => t); };
+  return [...n].filter(([t, k]) => (k > 2 || t !== "gender bending") && (sporty || !SPORT.has(t))).sort((a, b) => b[1] - a[1]); };
 /** One baseball episode doesn't make Jujutsu Kaisen a baseball show. */
 const SPORT = set("baseball,basketball,football,volleyball,tennis,swimming,racing,boxing");
 const STYLED: Record<string, string> = { mappa: "MAPPA", "j.c. staff": "J.C.Staff", "j.c.staff": "J.C.Staff", "tms entertainment": "TMS Entertainment", "production i.g.": "Production I.G", "production i.g": "Production I.G", olm: "OLM", "p.a. works": "P.A. Works", aic: "AIC", "ajia-do": "Ajia-do", ufotable: "ufotable", "feel.": "feel.", "silver link.": "Silver Link", "a.c.g.t.": "A.C.G.T", "emt squared": "EMT Squared", "wit studio": "Wit Studio", cloverworks: "CloverWorks", "comix wave films": "CoMix Wave Films", "science saru": "Science SARU", "liden films": "LIDENFILMS", "studio 4°c": "Studio 4°C", c2c: "C2C", "signal.md": "Signal.MD", gohands: "GoHands", "david production": "David Production", "studio a-cat": "Studio A-Cat", tnk: "TNK", naz: "NAZ", engi: "ENGI", "aic a.s.t.a.": "AIC ASTA", "aic spirits": "AIC Spirits" };
@@ -63,7 +64,8 @@ const WIKI: Record<string, WikiText> = existsSync("data/wikipedia.json") ? JSON.
 const WRITTEN = JSON.parse(readFileSync("tools/blurbs.json", "utf8")) as Record<string, { title?: string; text: string }>;
 const shows = [...groups.values()].map((g) => {
   const tv = g.filter((x) => x.type === "TV"), start = g.find((x) => x.sources.includes("https://anilist.co/anime/227")) /* FLCL began as a video release */ ?? (tv.length ? tv : g).sort((a, b) => (a.animeSeason.year ?? 9999) - (b.animeSeason.year ?? 9999) || a.title.length - b.title.length)[0]!;
-  return { x: start, members: g, seasons: tv.length, tags: themes(start), fame: Math.max(...g.map(fame)) + Math.log2(g.length) * 4 };
+  const named = themes(start);
+  return { x: start, members: g, seasons: tv.length, tags: named.map(([t]) => t), firm: new Set(named.filter(([, k]) => k > 1).map(([t]) => t)), fame: Math.max(...g.map(fame)) + Math.log2(g.length) * 4 };
 }).filter((s) => s.tags.length >= 4).sort((a, b) => b.fame - a.fame).slice(0, want);
 
 const used = new Map<string, number>();
@@ -92,13 +94,13 @@ function size(x: Raw, members: Raw[]) {
   return { rated: Math.round(((first * 2 + best) / 3) * 10) / 10, eps: x.type === "MOVIE" ? 1 : main.filter(out_).reduce((n, m) => n + m.episodes, 0) || x.episodes, year: x.animeSeason.year, ...(x.type === "MOVIE" && { film: 1 }), ...(members.some((m) => m.type !== "OVA" && (m.status === "ONGOING" || m.status === "UPCOMING")) && { on: 1 }), ...(x.status === "UPCOMING" && !members.some((m) => m.type !== "SPECIAL" && m.type !== "OVA" && out_(m)) && { soon: 1 as const }) };
 }
 const seen = new Map<string, number>(), lost = new Set(Object.keys(WRITTEN));
-const out = shows.flatMap(({ x, members, seasons, tags }) => {
+const out = shows.flatMap(({ x, members, seasons, tags, firm }) => {
   const id = idOf(x), own = WRITTEN[id], wiki = WIKI[id], main = own?.title ?? title(x), good = tags.filter(keep), key = slug(main) || main;
   if (own) lost.delete(String(id));
   if (good.length < 4 || seen.has(key) || BLOCKED.test(key)) return [];      // the dataset doesn't link every season
   seen.set(key, id);
-  const much = size(x, members);
-  return [{ id, title: main, alt: others(main, x, members), facts: much.soon ? `Not out yet. ${facts(x, seasons)}` : facts(x, seasons), origin: origin(x), ...much, ...(own ? { text: own.text } : wiki?.text && { text: wiki.text, page: wiki.page }), genres: good.filter((t) => GENRES.has(t)).map((t) => t[0]!.toUpperCase() + t.slice(1)), tags: good.filter((t) => !GENRES.has(t)).map((n) => ({ name: n, rank: 80, spoiler: SPOILER.has(n) })), prequelId: null }];
+  const much = size(x, members), kinds = good.filter((t) => !GENRES.has(t)), sure = firmCount(kinds.filter((t) => firm.has(t)).length);
+  return [{ id, title: main, alt: others(main, x, members), facts: much.soon ? `Not out yet. ${facts(x, seasons)}` : facts(x, seasons), origin: origin(x), ...much, ...(own ? { text: own.text } : wiki?.text && { text: wiki.text, page: wiki.page }), genres: good.filter((t) => GENRES.has(t)).map((t) => t[0]!.toUpperCase() + t.slice(1)), tags: kinds.map((n, i) => ({ name: n, rank: i < sure ? FIRM : STRAY, spoiler: SPOILER.has(n) })), prequelId: null }];
 });
 writeFileSync("data/catalogue.json", JSON.stringify(out));
 // Which AniList and MyAnimeList entries belong to each series, so an imported list with "Season 3" on it finds the right star.

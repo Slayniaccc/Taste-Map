@@ -2,6 +2,7 @@
 // Run `npm run import` first. Creators, dates and wording live in manga-facts.json, by AniList anime ID.
 import { readFileSync, writeFileSync } from "node:fs";
 import { SPOILER } from "./spoilers";
+import { FIRM, firmCount, STRAY } from "../src/taste";
 
 type Tag = { name: string; rank: number; spoiler: boolean };
 type Anime = { id: number; title: string; alt: string[]; facts: string; origin?: string; year?: number; text?: string; page?: string; genres: string[]; tags: Tag[] };
@@ -16,7 +17,12 @@ const slug = (s: string) => s.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]
 /** Words that only make sense for something you watch. Such a description isn't used here. */
 const SCREEN = /\b(films?|episodes?|animated|animation|anime gets|visuals|soundtrack|watch(ed|ing)? (it|the|knowing)|hard to watch|hand-drawn|dance music|seasons?)\b/i;
 const by = (kind: string, n: Notes) => `${kind}${n.by ? ` by ${n.by}` : ""}${n.from ? `, from ${n.from}` : ""}.`;
-const tag = (name: string): Tag => ({ name, rank: 80, spoiler: SPOILER.has(name) });
+const tag = (name: string, rank = FIRM): Tag => ({ name, rank, spoiler: SPOILER.has(name) });
+/** Themes picked by hand for a comic. Firm ones go first. Only a theme the anime has from one stray tag stays stray. */
+function picked(themes: string[], anime: Tag[]): Tag[] {
+  const stray = new Set(anime.filter((t) => t.rank < FIRM).map((t) => t.name)), sorted = [...themes].sort((a, b) => Number(stray.has(a)) - Number(stray.has(b))), sure = firmCount(sorted.filter((t) => !stray.has(t)).length);
+  return sorted.map((t, i) => tag(t, i < sure ? FIRM : STRAY));
+}
 
 const seen = new Set<string>();
 const once = (title: string) => { const k = slug(title) || title; return !seen.has(k) && seen.add(k); };
@@ -28,11 +34,11 @@ const known = anime.flatMap((a) => {
   if (!once(title)) return [];
   const show = a.facts.replace("Not out yet. ", "").split(". ")[0]!.replace(/\.$/, "").replace(/^(Film|Web|Video)/, (w) => w.toLowerCase());
   return [{ id: a.id, title, alt: [...new Set([...(title === a.title ? [] : [a.title]), ...a.alt])].slice(0, 8), facts: `${by(n.kind ?? a.origin ?? "Manga", n)} The anime is a ${show}.`, ...(text && { text }), twin: true, kind: n.kind ?? a.origin ?? "Manga", ...(n.from && { year: n.from }), prequelId: null,
-    genres: n.genres ?? a.genres, tags: n.themes ? n.themes.map(tag) : a.tags }];
+    genres: n.genres ?? a.genres, tags: n.themes ? picked(n.themes, a.tags) : a.tags }];
 });
 /** Hand-written entries have no AniList number, so they get one from their name. It never changes when the list does. */
 const number = (title: string) => { let h = 0x811c9dc5; for (const c of title) h = Math.imul(h ^ c.codePointAt(0)!, 0x01000193) >>> 0; return 1_000_000_000 + (h % 1_000_000_000); };
-const own = extras.filter((e) => once(e.title)).map((e) => ({ id: number(e.title), title: e.title, alt: e.alt ?? [], facts: by(e.kind, e), kind: e.kind, year: e.from, text: e.text, prequelId: null, genres: e.genres, tags: e.themes.map(tag) }));
+const own = extras.filter((e) => once(e.title)).map((e) => ({ id: number(e.title), title: e.title, alt: e.alt ?? [], facts: by(e.kind, e), kind: e.kind, year: e.from, text: e.text, prequelId: null, genres: e.genres, tags: e.themes.map((t) => tag(t)) }));
 if (new Set(own.map((m) => m.id)).size !== own.length) throw new Error("Two titles share a number");
 
 // The list is in order of fame. Spread the hand-written ones through the better-known part.

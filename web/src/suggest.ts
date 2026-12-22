@@ -1,4 +1,4 @@
-import { sharedThemes, similarity, similarToPicks, type Show, type Vector } from "./taste";
+import { shareFirmTheme, sharedThemes, similarity, similarToPicks, type Show, type Vector } from "./taste";
 
 /** One person's ten favourites, and everything else they've already seen or read. */
 export type Person = { name: string; picks: number[]; seen: number[] };
@@ -94,7 +94,12 @@ export function byTheme({ shows, facts, byId, vectors }: Ready, people: Person[]
 
   // Take turns, so one strong match doesn't fill the list: between favourites for one person, and between regions otherwise.
   const lanes = new Map<number, typeof scored>();
-  for (const r of scored) { const lane = group.length === 1 && surprise < 0.5 ? r.each[0]!.because[0]! : facts.get(r.s.id)!.cluster; lanes.set(lane, [...(lanes.get(lane) ?? []), r]); if (lanes.size > 60) break; }
+  for (const row of scored) {
+    // Each reason needs a firm theme that few titles have. A shorter list is better than a weak one.
+    const r = { ...row, each: row.each.map((a) => ({ ...a, because: a.because.filter((id) => shareFirmTheme(row.s, byId.get(id)!, vectors)) })) };
+    if (r.each.some((a) => !a.because.length)) continue;
+    const lane = group.length === 1 && surprise < 0.5 ? r.each[0]!.because[0]! : facts.get(r.s.id)!.cluster; lanes.set(lane, [...(lanes.get(lane) ?? []), r]); if (lanes.size > 60) break;
+  }
   const mixed: typeof scored = [];
   for (let i = 0; mixed.length < limit && [...lanes.values()].some((l) => l[i]); i++) for (const l of lanes.values()) if (l[i]) mixed.push(l[i]!);
   return mixed.slice(0, limit).map(({ s, each, score }) => ({

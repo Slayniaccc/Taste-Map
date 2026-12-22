@@ -1,7 +1,7 @@
 // Lays out the anime or manga chart. Usage: tsx tools/build-map.ts manga     Run `npm run import` first.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { UMAP } from "umap-js";
-import { buildVectors, similarity, type Show } from "../src/taste";
+import { buildVectors, FIRM, similarity, type Show } from "../src/taste";
 
 const seeded = (a: number) => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const KIND = process.argv[2] === "manga" ? "manga" : "anime", FROM = { anime: "data/catalogue.json", manga: "data/manga.json" }[KIND], TO = { anime: "public/base-map.json", manga: "public/manga-map.json" }[KIND];
@@ -66,10 +66,12 @@ const twins = new Set((JSON.parse(readFileSync("data/manga.json", "utf8")) as { 
 type Stop = { after: string; chapter: number; about?: boolean; note?: string; sources: number[] };
 const guide = JSON.parse(readFileSync("tools/read-from.json", "utf8")) as { sources: string[]; series: Record<string, { stops: Stop[]; whole?: { sources: number[]; note?: string } }> };
 const reading = (id: number) => { const g = guide.series[id]; return g && { read: { stops: g.stops.map(({ after, chapter, about, note, sources }) => ({ after, chapter, ...(about && { about: 1 }), ...(note && { note }), guides: sources.length, url: guide.sources[sources[0]!]! })), ...(g.whole && { whole: { url: guide.sources[g.whole.sources[0]!]!, ...(g.whole.note && { note: g.whole.note }) } }) } }; };
+/** How many of the first themes are firm. The import puts firm ones first. */
+const firm = (s: Show) => { const n = s.tags.findIndex((t) => t.rank < FIRM); return n < 0 ? s.tags.length : n; };
 const names = [...new Set(shows.flatMap((s) => s.tags.map((t) => t.name)))], genres = [...new Set(shows.flatMap((s) => s.genres))];
 const json = JSON.stringify({ version: 2, credit: { name: "anime-offline-database", url: "https://github.com/cedya77/anime-offline-database", licence: "ODbL 1.0" },
   features: names, genres, hidden: names.flatMap((n, i) => (spoiler.has(`tag:${n}`) ? [i] : [])), clusters,
-  shows: shows.map((s, i) => ({ id: s.id, title: s.title, ...(s.alt.length && { alt: s.alt }), facts: s.facts, ...(twins.has(s.id) && { twin: 1 }), ...(s.year && { year: s.year }), ...(s.eps && { eps: s.eps }), ...(s.rated && { rated: s.rated }), ...(s.film && { film: 1 }), ...(s.on && { on: 1 }), ...(s.soon && { soon: 1 }), ...(s.kind && s.kind !== "Manga" && { kind: s.kind }), ...reading(s.id), ...(s.text ? { text: s.text, ...(s.page && { page: s.page }) } : { near: near[i] }), x: pos[i]![0], y: pos[i]![1], cluster: best.of[i], genres: s.genres.map((g) => genres.indexOf(g)), tags: s.tags.map((t) => names.indexOf(t.name)) })) });
+  shows: shows.map((s, i) => ({ id: s.id, title: s.title, ...(s.alt.length && { alt: s.alt }), facts: s.facts, ...(twins.has(s.id) && { twin: 1 }), ...(s.year && { year: s.year }), ...(s.eps && { eps: s.eps }), ...(s.rated && { rated: s.rated }), ...(s.film && { film: 1 }), ...(s.on && { on: 1 }), ...(s.soon && { soon: 1 }), ...(s.kind && s.kind !== "Manga" && { kind: s.kind }), ...reading(s.id), ...(s.text ? { text: s.text, ...(s.page && { page: s.page }) } : { near: near[i] }), x: pos[i]![0], y: pos[i]![1], cluster: best.of[i], genres: s.genres.map((g) => genres.indexOf(g)), tags: s.tags.map((t) => names.indexOf(t.name)), firm: firm(s) })) });
 mkdirSync("public", { recursive: true });
 writeFileSync(TO, json);
 console.log("file KB:", (json.length / 1024).toFixed(0));

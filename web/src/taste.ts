@@ -1,6 +1,10 @@
 export type Tag = { name: string; rank: number; spoiler: boolean };
 export type Show = { id: number; title: string; genres: string[]; tags: Tag[]; prequelId: number | null };
 export type Vector = Map<string, number>;          // unit length
+/** A tag's rank: a theme that at least two of a title's source tags name is firm. One stray tag only makes it half as strong. */
+export const FIRM = 80, STRAY = 40;
+/** How many of a title's themes, in order, count as firm. With fewer than two, the first three do, or the title would match almost nothing. */
+export const firmCount = (n: number) => (n < 2 ? 3 : n);
 export type Rating = { id: number; status: "COMPLETED" | "CURRENT" | "DROPPED" | "PAUSED" | "REPEATING" | "PLANNING"; score: number };
 
 /** Rare tags count for more. Genres count half. */
@@ -54,15 +58,32 @@ export function affinity(id: number, taste: Map<number, number>, vectors: Map<nu
   };
 }
 
-/** Shared themes, never naming a tag that spoils either show. */
-export function sharedThemes(a: Show, b: Show, vectors: Map<number, Vector>, n = 3): string[] {
+/** How many titles have each theme, counted once for each set of vectors rather than on every reason. */
+const counts = new WeakMap<Map<number, Vector>, Map<string, number>>();
+function titlesWith(vectors: Map<number, Vector>): Map<string, number> {
+  let c = counts.get(vectors);
+  if (!c) { c = new Map(); for (const v of vectors.values()) for (const f of v.keys()) c.set(f, (c.get(f) ?? 0) + 1); counts.set(vectors, c); }
+  return c;
+}
+const firmIn = (s: Show) => new Set([...s.tags.filter((t) => t.rank >= FIRM).map((t) => `tag:${t.name}`), ...s.genres.map((g) => `genre:${g}`)]);
+
+/** Themes both titles have, best reason first: firm in both before stray, and ones over a fifth of titles have only after the rest. Never a spoiler. */
+function ranked(a: Show, b: Show, vectors: Map<number, Vector>): { f: string; tier: number }[] {
   const hidden = new Set([...a.tags, ...b.tags].filter((t) => t.spoiler).map((t) => `tag:${t.name}`));
   const va = vectors.get(a.id), vb = vectors.get(b.id);
   if (!va || !vb) return [];
+  const many = titlesWith(vectors), fifth = vectors.size / 5, fa = firmIn(a), fb = firmIn(b);
   return [...va].filter(([f]) => vb.has(f) && !hidden.has(f))
-    .sort((x, y) => y[1] * vb.get(y[0])! - x[1] * vb.get(x[0])!)
-    .slice(0, n).map(([f]) => f.slice(f.indexOf(":") + 1));
+    .map(([f, w]) => ({ f, w: w * vb.get(f)!, tier: (many.get(f)! > fifth ? 2 : 0) + (fa.has(f) && fb.has(f) ? 0 : 1) }))
+    .sort((x, y) => x.tier - y.tier || y.w - x.w);
 }
+
+export function sharedThemes(a: Show, b: Show, vectors: Map<number, Vector>, n = 3): string[] {
+  return ranked(a, b, vectors).slice(0, n).map(({ f }) => f.slice(f.indexOf(":") + 1));
+}
+
+/** Whether two titles share a firm theme that fewer than a fifth of titles have: enough to call one a match for the other. */
+export const shareFirmTheme = (a: Show, b: Show, vectors: Map<number, Vector>) => ranked(a, b, vectors)[0]?.tier === 0;
 
 export function recommend(shows: Show[], people: Rating[][], vectors: Map<number, Vector>, limit = 10) {
   const tastes = people.map(tasteOf);

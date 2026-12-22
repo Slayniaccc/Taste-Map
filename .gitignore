@@ -1,0 +1,23 @@
+# Notes for AI tools, kept on this computer only
+AGENTS.md
+CLAUDE.md
+.claude/
+
+# Installed or built
+node_modules/
+dist/
+dist-static/
+shots/
+__pycache__/
+.DS_Store
+
+# Private settings
+.env
+.env.local
+
+# Downloaded data. The 60 MB anime file is fetched again by npm run import.
+anime-offline-database.json
+*.npz
+test-ratings.csv
+tune-ratings.csv
+ratings.csv

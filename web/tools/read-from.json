@@ -1,0 +1,945 @@
+{
+ "asOf": "2026-12-22",
+ "sources": [
+  "https://furansujapon.com/en/manga-to-anime-guides/",
+  "https://nerdsnack.com/best-manga-to-read-after-watching-the-anime/",
+  "https://otakupeople.com/read-next",
+  "https://anitrace.its-tahir.com/manga-after-anime",
+  "https://anime.theankit.co.in/manga-guide",
+  "https://manhwave.com/guides/where-does-the-anime-end-read-manga-after-anime/",
+  "https://mangachart.com/where-to-start-haikyuu-manga-after-anime/",
+  "https://mangachart.com/where-to-start-blue-lock-manga-after-anime-season-1/",
+  "https://furansujapon.com/en/spy-x-family-manga-anime-chapter-guide/",
+  "https://furansujapon.com/en/tokyo-revengers-manga-anime-chapter-guide/",
+  "https://www.cbr.com/best-manga-to-read-for-anime-cliffhangers/",
+  "https://mangachart.com/where-to-start-hells-paradise-manga-after-the-anime/",
+  "https://wheredoestheanimeleaveoff.com/where-does-the-hells-paradise-anime-end-in-the-manga/"
+ ],
+ "series": {
+  "113415": {
+   "title": "Jujutsu Kaisen",
+   "stops": [
+    {
+     "after": "season 1",
+     "chapter": 64,
+     "sources": [
+      10
+     ],
+     "episodes": 24
+    },
+    {
+     "after": "season 2",
+     "chapter": 138,
+     "sources": [
+      4,
+      5
+     ],
+     "episodes": 47
+    },
+    {
+     "after": "season 3",
+     "chapter": 181,
+     "sources": [
+      0,
+      1,
+      2,
+      3
+     ],
+     "episodes": 59
+    }
+   ]
+  },
+  "127230": {
+   "title": "Chainsaw Man",
+   "stops": [
+    {
+     "after": "season 1",
+     "chapter": 39,
+     "sources": [
+      4
+     ],
+     "episodes": 12,
+     "note": "One guide says 38"
+    },
+    {
+     "after": "the Reze Arc film",
+     "chapter": 53,
+     "sources": [
+      1,
+      2,
+      3
+     ]
+    }
+   ]
+  },
+  "154587": {
+   "title": "Frieren: Beyond Journey's End",
+   "stops": [
+    {
+     "after": "season 1",
+     "chapter": 61,
+     "sources": [
+      4,
+      5
+     ],
+     "episodes": 28
+    },
+    {
+     "after": "season 2",
+     "chapter": 81,
+     "sources": [
+      1,
+      2,
+      3
+     ],
+     "episodes": 38
+    }
+   ]
+  },
+  "101922": {
+   "title": "Demon Slayer: Kimetsu no Yaiba",
+   "stops": [
+    {
+     "after": "season 4",
+     "chapter": 140,
+     "sources": [
+      4
+     ],
+     "episodes": 63
+    },
+    {
+     "after": "the first Infinity Castle film",
+     "chapter": 157,
+     "sources": [
+      1,
+      2,
+      3
+     ],
+     "note": "One guide says 158"
+    }
+   ]
+  },
+  "151807": {
+   "title": "Solo Leveling",
+   "stops": [
+    {
+     "after": "season 1",
+     "chapter": 45,
+     "sources": [
+      4
+     ],
+     "episodes": 12
+    },
+    {
+     "after": "season 2",
+     "chapter": 111,
+     "sources": [
+      3,
+      2
+     ],
+     "episodes": 25,
+     "note": "Two guides say 108 or 110"
+    }
+   ]
+  },
+  "20464": {
+   "title": "Haikyuu!!",
+   "stops": [
+    {
+     "after": "season 4",
+     "chapter": 293,
+     "sources": [
+      2,
+      6
+     ],
+     "episodes": 85,
+     "note": "One guide says 291"
+    },
+    {
+     "after": "the Dumpster Battle film",
+     "chapter": 326,
+     "sources": [
+      0,
+      6
+     ]
+    }
+   ]
+  },
+  "137822": {
+   "title": "Blue Lock",
+   "stops": [
+    {
+     "after": "season 1",
+     "chapter": 94,
+     "sources": [
+      7,
+      0
+     ],
+     "episodes": 24
+    },
+    {
+     "after": "season 2",
+     "chapter": 150,
+     "sources": [
+      0,
+      1,
+      2,
+      7
+     ],
+     "episodes": 38
+    }
+   ]
+  },
+  "140960": {
+   "title": "Spy x Family",
+   "stops": [
+    {
+     "after": "season 1",
+     "chapter": 39,
+     "sources": [
+      8
+     ],
+     "episodes": 25
+    },
+    {
+     "after": "season 2",
+     "chapter": 60,
+     "sources": [
+      8
+     ],
+     "episodes": 37
+    },
+    {
+     "after": "season 3",
+     "chapter": 88,
+     "sources": [
+      0,
+      1,
+      2,
+      8
+     ],
+     "episodes": 50
+    }
+   ]
+  },
+  "171018": {
+   "title": "Dandadan",
+   "stops": [
+    {
+     "after": "season 2",
+     "chapter": 72,
+     "sources": [
+      1,
+      2
+     ],
+     "episodes": 24
+    }
+   ]
+  },
+  "150672": {
+   "title": "[Oshi no Ko]",
+   "stops": [
+    {
+     "after": "season 3",
+     "chapter": 127,
+     "sources": [
+      1,
+      2
+     ],
+     "episodes": 35,
+     "note": "One guide says 128"
+    }
+   ]
+  },
+  "153288": {
+   "title": "Kaiju No. 8",
+   "stops": [
+    {
+     "after": "season 1",
+     "chapter": 39,
+     "sources": [
+      4
+     ],
+     "episodes": 12
+    },
+    {
+     "after": "season 2",
+     "chapter": 76,
+     "sources": [
+      2,
+      1
+     ],
+     "episodes": 23,
+     "about": true,
+     "note": "Guides say 76 or 83"
+    }
+   ]
+  },
+  "177709": {
+   "title": "Sakamoto Days",
+   "stops": [
+    {
+     "after": "season 1",
+     "chapter": 75,
+     "sources": [
+      0,
+      1,
+      2
+     ],
+     "episodes": 22
+    }
+   ]
+  },
+  "128893": {
+   "title": "Hell's Paradise: Jigokuraku",
+   "stops": [
+    {
+     "after": "season 1",
+     "chapter": 45,
+     "sources": [
+      12
+     ],
+     "episodes": 13,
+     "note": "One guide says 60"
+    },
+    {
+     "after": "season 2",
+     "chapter": 90,
+     "sources": [
+      1,
+      2,
+      11
+     ],
+     "episodes": 25
+    }
+   ]
+  },
+  "178025": {
+   "title": "Gachiakuta",
+   "stops": [
+    {
+     "after": "season 1",
+     "chapter": 88,
+     "sources": [
+      1,
+      2
+     ],
+     "episodes": 24
+    }
+   ]
+  },
+  "132405": {
+   "title": "My Dress-Up Darling",
+   "stops": [
+    {
+     "after": "season 2",
+     "chapter": 86,
+     "sources": [
+      1,
+      2
+     ],
+     "episodes": 24
+    }
+   ]
+  },
+  "181444": {
+   "title": "The Fragrant Flower Blooms With Dignity",
+   "stops": [
+    {
+     "after": "season 1",
+     "chapter": 40,
+     "sources": [
+      1
+     ],
+     "episodes": 13
+    }
+   ]
+  },
+  "153518": {
+   "title": "Delicious in Dungeon",
+   "stops": [
+    {
+     "after": "season 1",
+     "chapter": 53,
+     "sources": [
+      1,
+      2
+     ],
+     "episodes": 24
+    }
+   ]
+  },
+  "101348": {
+   "title": "Vinland Saga",
+   "stops": [
+    {
+     "after": "season 2",
+     "chapter": 101,
+     "sources": [
+      0,
+      1,
+      2
+     ],
+     "episodes": 48
+    }
+   ]
+  },
+  "97940": {
+   "title": "Black Clover",
+   "stops": [
+    {
+     "after": "episode 170",
+     "chapter": 270,
+     "sources": [
+      0,
+      2,
+      5
+     ],
+     "episodes": 170
+    }
+   ]
+  },
+  "120120": {
+   "title": "Tokyo Revengers",
+   "stops": [
+    {
+     "after": "season 1",
+     "chapter": 74,
+     "sources": [
+      9,
+      10
+     ],
+     "episodes": 24
+    },
+    {
+     "after": "season 2",
+     "chapter": 126,
+     "sources": [
+      9
+     ],
+     "episodes": 37
+    },
+    {
+     "after": "season 3",
+     "chapter": 186,
+     "sources": [
+      0,
+      2,
+      9
+     ],
+     "episodes": 50
+    }
+   ]
+  },
+  "136": {
+   "title": "Hunter x Hunter",
+   "stops": [
+    {
+     "after": "the 2011 series",
+     "chapter": 340,
+     "sources": [
+      0,
+      5
+     ],
+     "episodes": 148
+    }
+   ]
+  },
+  "21087": {
+   "title": "One Punch Man",
+   "stops": [
+    {
+     "after": "season 3, part 1",
+     "chapter": 117,
+     "sources": [
+      0,
+      2
+     ],
+     "episodes": 36,
+     "about": true
+    }
+   ]
+  },
+  "101921": {
+   "title": "Kaguya-Sama: Love Is War",
+   "stops": [
+    {
+     "after": "season 3",
+     "chapter": 137,
+     "sources": [
+      10
+     ],
+     "episodes": 37
+    },
+    {
+     "after": "the First Kiss film",
+     "chapter": 152,
+     "sources": [
+      2
+     ]
+    }
+   ]
+  },
+  "6045": {
+   "title": "Kimi ni Todoke: From Me To You",
+   "stops": [
+    {
+     "after": "season 3",
+     "chapter": 76,
+     "sources": [
+      0
+     ]
+    }
+   ]
+  },
+  "877": {
+   "title": "Nana",
+   "stops": [
+    {
+     "after": "episode 47",
+     "chapter": 43,
+     "sources": [
+      0
+     ],
+     "episodes": 47
+    }
+   ]
+  },
+  "7054": {
+   "title": "Maid Sama!",
+   "stops": [
+    {
+     "after": "season 1",
+     "chapter": 33,
+     "sources": [
+      0,
+      10
+     ],
+     "episodes": 26
+    }
+   ]
+  },
+  "223": {
+   "title": "Dragon Ball",
+   "stops": [
+    {
+     "after": "the original series",
+     "chapter": 195,
+     "sources": [
+      0
+     ],
+     "episodes": 153
+    }
+   ]
+  },
+  "20755": {
+   "title": "Assassination Classroom",
+   "stops": [
+    {
+     "after": "season 1",
+     "chapter": 74,
+     "sources": [
+      0
+     ],
+     "episodes": 22
+    }
+   ],
+   "whole": {
+    "sources": [
+     0
+    ]
+   }
+  },
+  "7674": {
+   "title": "Bakuman.",
+   "stops": [
+    {
+     "after": "season 2",
+     "chapter": 90,
+     "sources": [
+      0
+     ],
+     "episodes": 50
+    }
+   ],
+   "whole": {
+    "sources": [
+     0
+    ]
+   }
+  },
+  "105310": {
+   "title": "Fire Force",
+   "stops": [
+    {
+     "after": "season 2",
+     "chapter": 175,
+     "sources": [
+      0
+     ],
+     "episodes": 48
+    }
+   ],
+   "whole": {
+    "sources": [
+     0,
+     2
+    ]
+   }
+  },
+  "21459": {
+   "title": "My Hero Academia",
+   "stops": [
+    {
+     "after": "season 7",
+     "chapter": 399,
+     "sources": [
+      0
+     ],
+     "episodes": 159
+    }
+   ],
+   "whole": {
+    "sources": [
+     0,
+     1,
+     2
+    ]
+   }
+  },
+  "20596": {
+   "title": "Blue Spring Ride",
+   "stops": [
+    {
+     "after": "season 1",
+     "chapter": 14,
+     "sources": [
+      0
+     ],
+     "episodes": 12
+    }
+   ]
+  },
+  "151189": {
+   "title": "My Home Hero",
+   "stops": [
+    {
+     "after": "season 1",
+     "chapter": 48,
+     "sources": [
+      0
+     ],
+     "episodes": 12
+    }
+   ]
+  },
+  "101759": {
+   "title": "The Promised Neverland",
+   "stops": [
+    {
+     "after": "season 1",
+     "chapter": 38,
+     "sources": [
+      0,
+      10
+     ],
+     "episodes": 12,
+     "note": "Season 2 tells a different story"
+    }
+   ]
+  },
+  "263": {
+   "title": "Hajime no Ippo: THE FIGHTING!",
+   "stops": [
+    {
+     "after": "Rising",
+     "chapter": 558,
+     "sources": [
+      0
+     ],
+     "episodes": 126,
+     "about": true
+    }
+   ]
+  },
+  "245": {
+   "title": "Great Teacher Onizuka",
+   "stops": [
+    {
+     "after": "episode 43",
+     "chapter": 106,
+     "sources": [
+      0
+     ],
+     "episodes": 43,
+     "about": true
+    }
+   ]
+  },
+  "170942": {
+   "title": "Blue Box",
+   "stops": [
+    {
+     "after": "season 1",
+     "chapter": 81,
+     "sources": [
+      2
+     ],
+     "episodes": 25
+    }
+   ]
+  },
+  "128705": {
+   "title": "Blue Period",
+   "stops": [
+    {
+     "after": "season 1",
+     "chapter": 26,
+     "sources": [
+      2
+     ],
+     "episodes": 12
+    }
+   ]
+  },
+  "130003": {
+   "title": "Bocchi the Rock!",
+   "stops": [
+    {
+     "after": "season 1",
+     "chapter": 22,
+     "sources": [
+      2
+     ],
+     "episodes": 12
+    }
+   ]
+  },
+  "141391": {
+   "title": "Call of the Night",
+   "stops": [
+    {
+     "after": "season 2",
+     "chapter": 98,
+     "sources": [
+      2
+     ],
+     "episodes": 25
+    }
+   ]
+  },
+  "99699": {
+   "title": "Golden Kamuy",
+   "stops": [
+    {
+     "after": "the 2026 season",
+     "chapter": 303,
+     "sources": [
+      2
+     ],
+     "episodes": 62
+    }
+   ]
+  },
+  "12031": {
+   "title": "Kingdom",
+   "stops": [
+    {
+     "after": "season 6",
+     "chapter": 541,
+     "sources": [
+      2
+     ]
+    }
+   ]
+  },
+  "133965": {
+   "title": "Komi Can't Communicate",
+   "stops": [
+    {
+     "after": "season 2",
+     "chapter": 130,
+     "sources": [
+      2
+     ],
+     "episodes": 24
+    }
+   ]
+  },
+  "97986": {
+   "title": "Made in Abyss",
+   "stops": [
+    {
+     "after": "season 2",
+     "chapter": 61,
+     "sources": [
+      2
+     ],
+     "episodes": 25
+    }
+   ]
+  },
+  "151801": {
+   "title": "Mashle: Magic and Muscles",
+   "stops": [
+    {
+     "after": "season 2",
+     "chapter": 75,
+     "sources": [
+      2
+     ],
+     "episodes": 24
+    }
+   ]
+  },
+  "141911": {
+   "title": "Skip and Loafer",
+   "stops": [
+    {
+     "after": "season 1",
+     "chapter": 24,
+     "sources": [
+      2
+     ],
+     "episodes": 12
+    }
+   ]
+  },
+  "154116": {
+   "title": "Undead Unluck",
+   "stops": [
+    {
+     "after": "season 1",
+     "chapter": 53,
+     "sources": [
+      2
+     ],
+     "episodes": 24
+    }
+   ]
+  },
+  "163270": {
+   "title": "Wind Breaker",
+   "stops": [
+    {
+     "after": "season 2",
+     "chapter": 91,
+     "sources": [
+      2
+     ],
+     "episodes": 25
+    }
+   ]
+  },
+  "174576": {
+   "title": "Wistoria: Wand and Sword",
+   "stops": [
+    {
+     "after": "season 2",
+     "chapter": 40,
+     "sources": [
+      2
+     ],
+     "episodes": 24,
+     "about": true
+    }
+   ]
+  },
+  "147105": {
+   "title": "Witch Hat Atelier",
+   "stops": [
+    {
+     "after": "season 1",
+     "chapter": 24,
+     "sources": [
+      2
+     ],
+     "episodes": 13
+    }
+   ]
+  },
+  "14713": {
+   "title": "Kamisama Kiss",
+   "stops": [
+    {
+     "after": "season 2",
+     "chapter": 64,
+     "sources": [
+      10
+     ],
+     "episodes": 25
+    }
+   ]
+  },
+  "853": {
+   "title": "Ouran High School Host Club",
+   "stops": [
+    {
+     "after": "season 1",
+     "chapter": 37,
+     "sources": [
+      10
+     ],
+     "episodes": 26
+    }
+   ]
+  },
+  "16498": {
+   "title": "Attack on Titan",
+   "stops": [],
+   "whole": {
+    "sources": [
+     0,
+     2
+    ]
+   }
+  },
+  "1535": {
+   "title": "Death Note",
+   "stops": [],
+   "whole": {
+    "sources": [
+     0
+    ]
+   }
+  },
+  "20": {
+   "title": "Naruto",
+   "stops": [],
+   "whole": {
+    "sources": [
+     0
+    ]
+   }
+  },
+  "105333": {
+   "title": "Dr. Stone",
+   "stops": [],
+   "whole": {
+    "sources": [
+     0,
+     2
+    ]
+   }
+  },
+  "269": {
+   "title": "Bleach",
+   "stops": [],
+   "whole": {
+    "sources": [
+     0
+    ]
+   }
+  },
+  "121": {
+   "title": "Fullmetal Alchemist",
+   "stops": [],
+   "whole": {
+    "sources": [
+     0
+    ],
+    "note": "Brotherhood"
+   }
+  }
+ }
+}

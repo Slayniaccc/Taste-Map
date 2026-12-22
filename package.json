@@ -1,0 +1,36 @@
+{
+  "name": "taste-map",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "setup": "npm install && npm --prefix web install",
+    "map": "npm --prefix web run map",
+    "build": "npm run map && npm --prefix web run build",
+    "start": "tsx serve.ts",
+    "test": "vitest run",
+    "check-queries": "tsx anilist/validate.ts",
+    "import": "npm --prefix web run import --",
+    "build:static": "npm run map && npm --prefix web run build:static",
+    "build:test": "npm run map && npm --prefix web run build:test",
+    "describe": "npm --prefix web run describe --",
+    "import:manga": "npm --prefix web run import:manga"
+  },
+  "overrides": {
+    "ip-address": "10.7.7"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "graphql": "^17.1.0",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "umap-js": "^1.4.0",
+    "vitest": "^5.1.2"
+  }
+}

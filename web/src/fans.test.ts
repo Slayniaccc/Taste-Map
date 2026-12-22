@@ -1,0 +1,21 @@
+import { expect, test } from "vitest";
+import { EVERYTHING, readLinks, suggest, trustIn, type LinkFile, type Ready } from "./suggest";
+import { buildVectors, type Show } from "./taste";
+
+// 1 to 20 are in the ratings. 21 to 40 are newer, so nobody rated them.
+const shows: Show[] = Array.from({ length: 40 }, (_, i) => ({ id: i + 1, title: `Show ${i + 1}`, genres: [i % 2 ? "Sports" : "Drama"], tags: [{ name: `t${i % 5}`, rank: 80 }, { name: `u${i % 7}`, rank: 60 }] }) as unknown as Show);
+const file: LinkFile = { version: 1, people: 9, until: 2016, rows: Array.from({ length: 20 }, (_, i) => [i + 1, 100 - i, ...(i === 0 ? [7, 900, 12, 700, 9, 500] : i === 1 ? [12, 800, 9, 100] : [((i + 3) % 20) + 1, 300, ((i + 6) % 20) + 1, 200])]) };
+const base = { shows, facts: new Map(shows.map((s) => [s.id, { cluster: s.id % 4, year: s.id > 20 ? 2020 : 2010 }])), byId: new Map(shows.map((s) => [s.id, s])), vectors: buildVectors(shows) } as Ready, ready: Ready = { ...base, links: readLinks(file), trust: trustIn(file), until: file.until };
+const you = (picks: number[], seen: number[] = []) => [{ name: "", picks, seen }];
+
+test("what fans also liked comes first, and says which favourite it came from", () => { const r = suggest(ready, you([1, 2])); expect(r[0]!.id).toBe(12); expect(r[0]!.because[0]).toMatchObject({ id: 2, fans: true }); expect(r.find((x) => x.id === 7)!.because[0]!.id).toBe(1); });
+test("newer shows still get places, spread through the list", () => { const r = suggest(ready, you([3, 4, 5, 10, 14])), fresh = r.map((x) => x.id > 20); expect(r).toHaveLength(10); expect(fresh.filter(Boolean)).toHaveLength(3); expect(fresh.slice(0, 4).filter(Boolean)).toHaveLength(1); });
+test("favourites newer than the ratings are matched by theme alone", () => expect(suggest(ready, you([25, 31]))).toEqual(suggest(base, you([25, 31]))));
+test("a mix of old and new favourites gives fans fewer places", () => expect(suggest(ready, you([3, 25, 26, 27])).filter((x) => x.because[0]!.fans).length).toBeLessThanOrEqual(3));
+test("nothing is repeated, already seen or against the filter", () => { const r = suggest(ready, you([1, 2], [12]), EVERYTHING).map((x) => x.id); expect(new Set(r).size).toBe(r.length); for (const id of [1, 2, 12]) expect(r).not.toContain(id); expect(suggest(ready, you([1]), { ...EVERYTHING, since: 2030 })).toEqual([]); });
+test("a group is told whose favourite each one follows from", () => { const r = suggest(ready, [{ name: "A", picks: [1], seen: [] }, { name: "B", picks: [2], seen: [] }]), top = r.find((x) => x.id === 12)!; expect(top.because.map((b) => [b.who, b.id, b.fans])).toEqual([[0, 1, true], [1, 2, true]]); });
+test("newer ratings are trusted with more of the list", () => expect([trustIn(file), trustIn({ ...file, until: 2025 })]).toEqual([0.7, 0.9]));
+test("every favourite gets an equal say, however strong its links are", () => { const links = readLinks({ ...file, rows: [[1, 90, 7, 999, 9, 999], [2, 80, 12, 3, 9, 1]] }); for (const l of links.values()) expect(l.also.reduce((n, [, w]) => n + w, 0)).toBeCloseTo(1); expect(links.get(2)!.also[0]).toEqual([12, 0.75]); });
+test("a show that isn't out yet is never suggested", () => { const facts = new Map([...base.facts].map(([id, f]) => [id, id === 12 || id === 22 ? { ...f, soon: 1 as const } : f])); for (const r of [suggest({ ...ready, facts }, you([1, 2]), EVERYTHING, 0, 40), suggest({ ...base, facts }, you([1, 2]), EVERYTHING, 0, 40)]) { expect(r.length).toBeGreaterThan(5); expect(r.map((x) => x.id)).not.toContain(12); expect(r.map((x) => x.id)).not.toContain(22); } });
+test("a place kept for new shows doesn't go to an old one the ratings missed", () => { const facts = new Map([...base.facts].map(([id, f]) => [id, id > 20 && id <= 30 ? { ...f, year: 2001 } : f])); for (const r of suggest({ ...ready, facts }, you([3, 4, 5, 10, 14]))) expect(r.id <= 20 || r.id > 30).toBe(true); });
+test("a later part of a series on the chart isn't used as the new show", () => { const mine = you([3, 4, 5, 10, 14]), first = suggest(ready, mine).find((r) => r.id > 20)!.id, renamed = ready.shows.map((s) => (s.id === first ? { ...s, title: "Show 1: The Return" } : s)), r = suggest({ ...ready, shows: renamed }, mine); expect(r.map((x) => x.id)).not.toContain(first); expect(r.filter((x) => x.id > 20)).toHaveLength(3); });

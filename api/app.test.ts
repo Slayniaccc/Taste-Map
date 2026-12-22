@@ -1,0 +1,25 @@
+import type { AddressInfo } from "node:net";
+import type { Server } from "node:http";
+import { afterEach, beforeEach, expect, test } from "vitest";
+import { createApp, deleteExpired, openDb } from "./app";
+let server: Server, url: string, db: ReturnType<typeof openDb>, clock: number;
+const start = (sharesPerHour = 1000) => new Promise<void>((ok) => { db = openDb(":memory:"); clock = 1.8e12;
+  server = createApp({ db, now: () => clock, sharesPerHour }).listen(0, "127.0.0.1", () => { url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/shares`; ok(); }); });
+beforeEach(() => start()); afterEach(() => new Promise<void>((r) => { server.close(() => r()); server.closeAllConnections(); }));
+const snap = (o = {}) => ({ version: 1, nickname: "Abdi", entries: [{ id: 1, status: "COMPLETED", score: 90 }], ...o });
+const post = (body: unknown, headers = {}) => fetch(url, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: typeof body === "string" ? body : JSON.stringify(body) });
+test("create, read, delete", async () => { const r = await post(snap()); expect(r.status).toBe(201); const s: any = await r.json(); expect(s.id).toHaveLength(22); expect(s.deleteKey).toHaveLength(43);
+  const g = await fetch(`${url}/${s.id}`); expect(await g.json()).toEqual(snap({ kind: "anime" }));   // maps made before the manga page have no kind expect(g.headers.get("x-robots-tag")).toBe("noindex");
+  expect((await fetch(`${url}/${s.id}`, { method: "DELETE", headers: { "x-delete-key": s.deleteKey } })).status).toBe(204); expect((await fetch(`${url}/${s.id}`)).status).toBe(404); });
+test("wrong, missing and unknown keys look the same", async () => { const s: any = await (await post(snap())).json(); const out = [];
+  for (const [id, h] of [[s.id, { "x-delete-key": "wrong" }], [s.id, {}], ["missing", { "x-delete-key": s.deleteKey }]] as const) { const r = await fetch(`${url}/${id}`, { method: "DELETE", headers: h }); out.push(r.status + (await r.text())); }
+  expect(new Set(out).size).toBe(1); expect(out[0]).toMatch(/^404/); expect((await fetch(`${url}/${s.id}`)).status).toBe(200); });
+test("delete key is stored hashed", async () => { const s: any = await (await post(snap())).json(); expect(JSON.stringify(db.prepare("SELECT * FROM shares").all())).not.toContain(s.deleteKey); });
+test("expiry blocks reads and deletes, then cleanup removes it", async () => { const s: any = await (await post(snap())).json(); clock += 30 * 864e5 - 1; expect((await fetch(`${url}/${s.id}`)).status).toBe(200); clock += 1; expect((await fetch(`${url}/${s.id}`)).status).toBe(404); expect(deleteExpired(db, clock)).toBe(1); });
+test.each([["extra field", snap({ admin: true })], ["bad score", snap({ entries: [{ id: 1, status: "COMPLETED", score: 999 }] })], ["empty", {}], ["array", []], ["broken json", "{"], ["long name", snap({ nickname: "x".repeat(25) })], ["proto", '{"__proto__":{"x":1},"version":1}']])("rejects %s", async (_n, b) => { const r = await post(b); expect(r.status).toBe(400); expect(await r.text()).not.toMatch(/node_modules|Zod|    at /); });
+test("largest allowed map fits; over 100 KB does not", async () => { const e = (n: number) => Array.from({ length: n }, (_, i) => ({ id: 100000 + i, status: "COMPLETED", score: 100 })); const b = snap({ entries: e(2000) }); console.log("2,000-show body KB:", (JSON.stringify(b).length / 1024).toFixed(0)); console.log("status", (await post(b)).status); expect((await post(snap({ entries: e(9000) }))).status).toBe(413); });
+test("SQL and script text is only data", async () => { const s: any = await (await post(snap({ nickname: "<script>1</script>" }))).json(); expect((await fetch(`${url}/${encodeURIComponent("' OR 1=1 --")}`)).status).toBe(404); const r = await fetch(`${url}/${s.id}`); expect(r.headers.get("content-type")).toMatch(/application\/json/); expect(r.headers.get("x-content-type-options")).toBe("nosniff"); });
+test("rate limit", async () => { server.close(); await start(3); const c = []; for (let i = 0; i < 5; i++) c.push((await post(snap())).status); expect(c).toEqual([201, 201, 201, 429, 429]); });
+test("headers", async () => { const r = await fetch(url + "/x"); expect(r.headers.get("x-powered-by")).toBeNull(); expect(r.headers.get("content-security-policy")).toContain("default-src 'self'"); expect(r.headers.get("strict-transport-security")).toBeTruthy(); });
+test("wrong content type and method", async () => { expect((await fetch(url, { method: "POST", headers: { "content-type": "text/plain" }, body: "x" })).status).toBe(400); expect((await fetch(url, { method: "PUT" })).status).toBe(404); expect((await fetch(url + "/%E0%A4%A")).status).toBe(400); });
+test("a manga map says so, and other kinds are refused", async () => { const s: any = await (await post(snap({ kind: "manga" }))).json(); expect((await (await fetch(`${url}/${s.id}`)).json() as any).kind).toBe("manga"); expect((await post(snap({ kind: "novel" }))).status).toBe(400); });

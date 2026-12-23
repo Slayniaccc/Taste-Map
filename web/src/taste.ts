@@ -82,6 +82,9 @@ export function sharedThemes(a: Show, b: Show, vectors: Map<number, Vector>, n =
   return ranked(a, b, vectors).slice(0, n).map(({ f }) => f.slice(f.indexOf(":") + 1));
 }
 
+/** Only the themes that are firm in both titles, for when there's already another reason and a stray theme would weaken it. */
+export const firmThemes = (a: Show, b: Show, vectors: Map<number, Vector>, n = 3) => ranked(a, b, vectors).filter((r) => r.tier % 2 === 0).slice(0, n).map(({ f }) => f.slice(f.indexOf(":") + 1));
+
 /** Whether two titles share a firm theme that fewer than a fifth of titles have: enough to call one a match for the other. */
 export const shareFirmTheme = (a: Show, b: Show, vectors: Map<number, Vector>) => ranked(a, b, vectors)[0]?.tier === 0;
 

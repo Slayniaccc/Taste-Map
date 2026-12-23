@@ -1,17 +1,19 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import type { Page } from "./code";
 import { Cover, useRealCovers } from "./cover";
+import { find } from "./find";
 import { createGalaxy, type Galaxy } from "./galaxy";
 import { flag, MOST_FRIENDS, you, type Party } from "./keep";
 import { plain, type Ids, type Matched } from "./lists";
 import type { BaseMap } from "./map";
 import { BringList, Company, Tune, Watching, WhereToRead } from "./panels";
+import { RouteFinder, type Ends } from "./route-panel";
 import type { Answer, Question } from "./score.worker";
 import { useShield } from "./shield";
+import { Star } from "./star";
 import { EVERYTHING, type Filter, type Person, type Pick, type Together, type LinkFile } from "./suggest";
 import { LIMIT, list, PAGES, SOLO } from "./words";
 
-const Star = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5 14.6 9.4 22.5 12 14.6 14.6 12 22.5 9.4 14.6 1.5 12 9.4 9.4Z" /></svg>;
 const hex = (c: number) => `#${c.toString(16).padStart(6, "0")}`;
 
 /** What fans of each anime also liked. There are no ratings like this for manga, so that page matches by theme alone. */
@@ -28,19 +30,20 @@ export function App({ page, map, start, note, focus, elsewhere, onParty, onOpen,
   const byId = useMemo(() => new Map(map.shows.map((s) => [s.id, s])), [map]);
   const [party, setParty] = useState<Party>(start);
   const [active, setActive] = useState(0);                         // who the search and the buttons are picking for
-  const [answer, setAnswer] = useState<Answer>({ recs: [], together: [] });
+  const [answer, setAnswer] = useState<Answer>({ recs: [], together: [], route: null });
   const [selected, setSelected] = useState<number | null>(focus);
   const [ready, setReady] = useState(false);
   const [query, setQuery] = useState("");
   const [share, setShare] = useState("");
   const [filter, setFilter] = useState<Filter>(EVERYTHING);
   const [surprise, setSurprise] = useState(0);
+  const [ends, setEnds] = useState<Ends>({ from: null, to: null }), [routing, setRouting] = useState(false);
   const [real, setReal] = useState(() => !SOLO && flag("taste-map-covers"));
   const [mapError, setMapError] = useState(false);
   const [scoringFailed, setScoringFailed] = useState(false), [fans, setFans] = useState<LinkFile | null>(null), asked = useRef<Question>({ people: [], filter: EVERYTHING, surprise: 0 });
   const [series, setSeries] = useState<Map<number, number>>(new Map());
   const host = useRef<HTMLDivElement>(null), galaxy = useRef<Galaxy | null>(null), worker = useRef<Worker | null>(null), search = useRef<HTMLInputElement>(null);
-  const who = party[active] ?? party[0]!, picks = who.picks, mine = active === 0, { recs, together } = answer;
+  const who = party[active] ?? party[0]!, picks = who.picks, mine = active === 0, { recs, together, route: stops } = answer;
   const colours = words.look.people.map(hex);
 
   useEffect(() => {
@@ -64,25 +67,23 @@ export function App({ page, map, start, note, focus, elsewhere, onParty, onOpen,
   useEffect(() => { onParty(party); }, [party, onParty]);
   useEffect(() => {
     const people = party.map((p, i) => (i === 0 ? { ...p, seen: [...p.seen, ...following] } : p));
-    asked.current = { people, filter, surprise: surprise / 100 };
+    asked.current = { people, filter, surprise: surprise / 100, ...(ends.from !== null && ends.to !== null ? { ends: [ends.from, ends.to] } : {}) };
     worker.current?.postMessage(asked.current);
-  }, [party, following, filter, surprise]);
+  }, [party, following, filter, surprise, ends]);
   useEffect(() => { galaxy.current?.light(party.map((p, i) => ({ ids: p.picks, color: words.look.people[i]! })).filter((g) => g.ids.length), new Set(recs.map((r) => r.id))); }, [party, recs, ready, words]);
   useEffect(() => { galaxy.current?.select(selected); }, [selected, ready]);
+  const way = stops?.map((s) => s.id).join() ?? "";                  // the same route found again doesn't start over
+  useEffect(() => { galaxy.current?.route(way ? way.split(",").map(Number) : []); if (way) setSelected(null); }, [way, ready]);
 
   const q = useDeferredValue(plain(query));
-  /** Exact names first, then a balance of how well the name matches and how popular the show is (the file's order). A sequel's name finds its series. */
-  const found = useMemo(() => {
-    if (!q) return [];
-    const rank = (t: string) => { const l = plain(t); return l === q ? 0 : l.startsWith(q) ? 1 : l.includes(` ${q}`) ? 2 : l.includes(q) ? 3 : 9; };
-    return map.shows.flatMap((s, i) => { const own = rank(s.title), alt = (s.alt ?? []).map((t) => ({ t, r: rank(t) })).sort((a, b) => a.r - b.r)[0], r = Math.min(own, (alt?.r ?? 9) + 0.5); return r < 9 ? [{ s, r: r < 1 ? r - 9 : r + i / 800, via: own < 9 ? "" : alt!.t }] : []; })
-      .sort((a, b) => a.r - b.r).slice(0, 7);
-  }, [q, map]);
+  const found = useMemo(() => find(map.shows, q), [q, map]);
   const show = selected === null ? undefined : byId.get(selected);
   const change = (i: number, edit: (p: Person) => Person) => setParty((all) => all.map((p, k) => (k === i ? edit(p) : p)));
   const toggle = (id: number) => change(active, (p) => (p.picks.includes(id) ? { ...p, picks: p.picks.filter((x) => x !== id) } : p.picks.length < LIMIT ? { ...p, picks: [...p.picks, id], seen: p.seen.filter((x) => x !== id) } : p));
   const see = (id: number) => change(active, (p) => ({ ...p, seen: p.seen.includes(id) ? p.seen.filter((x) => x !== id) : [...p.seen, id] }));
   const go = (id: number) => { setSelected(id); setQuery(""); galaxy.current?.focus(id); };
+  /** Opens the route finder with this show as one end, and a favourite as the other. */
+  const routeTo = (id: number) => { const start = picks.find((p) => p !== id) ?? null; setEnds(picks.includes(id) ? { from: id, to: null } : { from: start, to: id }); setRouting(true); setTimeout(() => document.getElementById("route")?.scrollIntoView({ block: "start" })); };
   const pickFor = (i: number) => { setActive(i); setSelected(null); search.current?.scrollIntoView({ block: "center" }); search.current?.focus({ preventScroll: true }); };
 
   async function makeLink() {
@@ -139,6 +140,7 @@ export function App({ page, map, start, note, focus, elsewhere, onParty, onOpen,
           {show.read && <WhereToRead page={page} read={show.read} />}
           <div className="acts"><button type="button" className="add" aria-pressed={picks.includes(show.id)} disabled={!picks.includes(show.id) && full} onClick={() => { if (!picks.includes(show.id)) galaxy.current?.home(); toggle(show.id); }}><Star />{picks.includes(show.id) ? "Remove favourite" : full ? "Ten is the limit" : "Add favourite"}</button>
             {!picks.includes(show.id) && <button type="button" className="cross" aria-pressed={who.seen.includes(show.id)} onClick={() => see(show.id)}>{who.seen.includes(show.id) ? words.unseen : mine ? words.seen : `${who.name} has ${page === "anime" ? "seen" : "read"} it`}</button>}
+            <button type="button" className="cross" onClick={() => routeTo(show.id)}>{picks.includes(show.id) ? "Route from here" : "Route to here"}</button>
             {show.twin && <button type="button" className="cross" onClick={() => onOpen(words.other, show.id)}>{words.cross}</button>}
             {tracked && !following.includes(show.id) && <button type="button" className="cross" onClick={() => shield.track(show.id)}>Track in Spoiler Shield</button>}</div>
           {shield.failed === show.id && <p role="alert" className="themes">Spoiler Shield couldn't add that. AniList may be busy, so try again in a minute.</p>}
@@ -150,6 +152,7 @@ export function App({ page, map, start, note, focus, elsewhere, onParty, onOpen,
         {picks.length > 0 && <section style={{ ["--who" as string]: colours[active] }}><h2>{mine ? words.yours : `${who.name}'s ${words.theirs}`}</h2><p>Mostly {list.format(mostly)}{who.seen.length > 0 && `. ${who.seen.length.toLocaleString("en-GB")} more ${page === "anime" ? "seen" : "read"}`}</p>
           <ul className="stars">{picks.map((id) => <li key={id}><button type="button" className="own" onClick={() => go(id)}><Star />{byId.get(id)!.title}</button></li>)}</ul>
           {picks.length < 3 && <><p className="more">Add a couple more and the suggestions get better.</p><ul className="stars">{starters.filter((s) => !picks.includes(s.id)).slice(0, 8).map((s) => <li key={s.id}><button type="button" onClick={() => { toggle(s.id); setSelected(null); }}><Star />{s.title}</button></li>)}</ul></>}</section>}
+        <section><RouteFinder page={page} shows={map.shows} byId={byId} ends={ends} stops={stops} known={who} open={routing} onOpen={(open) => { setRouting(open); if (open && ends.from === null && picks[0]) setEnds({ ...ends, from: picks[0] }); }} onEnds={(e) => { setEnds(e); if (e.from === null && e.to === null) galaxy.current?.home(); }} onGo={go} /></section>
         {scoringFailed && anyone && <p role="alert" className="note">Suggestions didn't load. Refresh to try again.</p>}
         {anyone && !scoringFailed && <section className="next"><h2>{words.next}</h2>{group && <p>For {list.format(names)}. Nobody has {page === "anime" ? "seen" : "read"} these.</p>}
           <Tune page={page} filter={filter} surprise={surprise} covers={real} onFilter={setFilter} onSurprise={setSurprise} onCovers={(on) => { flag("taste-map-covers", on); setReal(on); }} />

@@ -8,6 +8,10 @@ def ok(n, c, x=''):
     print(('PASS ' if c else 'FAIL ') + n, x)
     if not c: fails.append(n)
 def ready(pg, url=BASE + '/'): pg.goto(url); pg.wait_for_selector('[data-ready]', timeout=20000)
+def until(pg, js):                                   # wait_for_function needs eval, which the page's security policy blocks
+    for _ in range(60):
+        if pg.evaluate(js): return
+        pg.wait_for_timeout(100)
 def add(pg, q):
     pg.fill('#q', q); pg.locator('.hits button').first.click(); pg.click('text=Add favourite'); pg.wait_for_selector('text=Remove favourite')
 SEL = 'section[aria-label="Selected show"]'
@@ -75,6 +79,13 @@ with sync_playwright() as p:
     e = b.new_page(); e.add_init_script('window.sent=[];const shows=[{id:145064,title:"Jujutsu Kaisen",season:2,episode:5,progress:29,out:59,done:false,chapter:0}];const say=()=>postMessage({from:"spoiler-shield",type:"list",shows},location.origin);addEventListener("message",ev=>{const m=ev.data;if(m?.to!=="spoiler-shield")return;sent.push(m);if(m.type==="watched"){shows[0].progress+=m.by;shows[0].episode+=m.by}say()})')
     ready(e); e.wait_for_selector('.watching'); e.wait_for_timeout(300); e.click('.watching .one'); e.wait_for_selector('text=Season 2, episode 6'); ok('with the extension, an episode marked here goes to the shared list', e.evaluate('sent.some(m=>m.type==="watched"&&m.id===145064&&m.by===1)')); e.click('.watching .inline'); e.wait_for_selector('.read')
     ok('the card says where the manga carries on', 'After season 2: chapter 138' in e.locator('.read').inner_text() and e.locator('text=Track in Spoiler Shield').count() == 0, e.locator('.read').inner_text().replace('\n', ' ')[:200]); add(e, 'haikyuu'); e.click('text=Track in Spoiler Shield'); e.wait_for_timeout(200); ok('and any show can be sent to it', e.evaluate("i=>sent.some(m=>m.type===\"track\"&&m.id===i)", ID["Haikyuu!!"])); e.close()
+    # ---- the route finder
+    t = b.new_page(viewport=dict(width=1280, height=800), device_scale_factor=1.5); tl = []; t.on('pageerror', lambda e: tl.append(str(e))); ready(t); add(t, 'haikyuu'); t.fill('#q', 'berserk'); t.locator('.hits button').first.click(); t.click('text=Route to here'); t.wait_for_selector('.stops'); t.wait_for_timeout(1500)
+    way = t.locator('.stops .title').all_inner_texts(); ok('a route runs from a favourite to a show, with a reason for every step', way[0] == 'Haikyuu!!' and way[-1] == 'Berserk' and len(way) > 2 and all('Fans of' in x for x in t.locator('.stops p').all_inner_texts()) and t.locator('.stops p').count() == len(way) - 1, way)
+    spots = [at(x, t) for x in way]; ok('the whole route is on screen', all(0 < s['x'] < t.evaluate('document.querySelector("canvas").clientWidth') and 0 < s['y'] < 800 for s in spots)); t.screenshot(path=OUT + '/route.png')
+    t.click('text=Swap them'); until(t, 'document.querySelector(".stops .title")?.textContent === "Berserk"'); back = t.locator('.stops .title').all_inner_texts(); ok('it can be swapped round', back[-1] == 'Haikyuu!!', back)
+    t.locator('#route input >> nth=1').fill('clevatess'); t.locator('#route .hits button').first.click(); until(t, '[...document.querySelectorAll(".stops .title")].at(-1)?.textContent.startsWith("Clevatess")'); ok('a show too new for the ratings can be reached too', 'Close to' in t.locator('.stops p').last.inner_text(), t.locator('.stops .title').all_inner_texts())
+    con = t.evaluate(CONTRAST); ok('the route is readable (4.5 or more)', con[0] >= 4.5, con); t.click('text=Clear the route'); t.wait_for_timeout(200); ok('clearing it puts the chart back', t.locator('.stops').count() == 0 and t.evaluate('document.querySelector(".sky").dataset.moved') == 'false' and tl == [], tl[:2]); t.close()
     # ---- things going wrong
     w = b.new_page(); w.route('**/score.worker*', lambda r: r.abort()); ready(w); w.fill('#q', 'haikyuu'); w.locator('.hits button').first.click(); w.click('text=Add favourite'); w.wait_for_timeout(300); ok('if scoring fails, the page says so', w.locator("text=Suggestions didn't load").count() == 1); w.close()
     for name, kind in (('a missing map file', dict(status=404, body='{}')), ('an older map file', dict(status=200, body='{"version":1,"shows":[]}')), ('a half-downloaded map file', dict(status=200, body='{"version":2,"sho'))):

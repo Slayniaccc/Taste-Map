@@ -95,3 +95,5 @@ select, textarea, .panel input:not([type="file"]) { display: block; width: 100%;
 .stops .title { padding: 0; border: 0; background: none; text-align: left; font: 400 19px/1.3 var(--title); } .stops .title:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; } .stops small { margin-left: 10px; color: var(--soft); font-size: 14px; white-space: nowrap; } .stops p { margin-top: 2px; color: var(--soft); font-size: 15px; }
 
 .said { display: flex; flex-wrap: wrap; gap: 0 20px; } .next .turned { margin-top: 8px; }
+
+#card { margin-top: 4px; } #card .acts { gap: 10px 12px; } .tastecard { display: block; width: 100%; height: auto; border: var(--rule) solid var(--navy); }

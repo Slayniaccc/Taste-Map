@@ -21,6 +21,7 @@ Add `#manga` to the address for the manga page.
 - Suggests shows from what fans of your favourites also liked, learned from 238,492 people. Shows too new for that, and all manga, are matched by theme. Shows that aren't out yet are never suggested, and a later part such as Boruto only once you have the first series.
 - "Not for me" takes a show away for good, and holds back shows that are closer to it in theme than to any favourite.
 - Finds a route between any two shows, such as Haikyuu!! to Berserk. Each stop is something fans of the one before also like. It's Dijkstra's shortest path over the same links, in `web/src/route.ts`. Manga goes by theme.
+- Makes a taste card: a picture of your constellation, what you mostly like and your rarest pick, drawn in the browser.
 - Import a MyAnimeList export file, an AniList username, or a pasted list of titles. AniList usernames only work on your own copy.
 - "Add a friend" compares tastes and suggests shows for a watch party. A friend code is text that holds someone's favourites; nothing is stored online.
 - Filters, a surprise slider, and which chapter to read after the anime.

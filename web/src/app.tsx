@@ -1,4 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { inCommon, rarest } from "./card";
+import { TasteCard } from "./card-panel";
 import type { Page } from "./code";
 import { Cover, useRealCovers } from "./cover";
 import { find } from "./find";
@@ -37,7 +39,7 @@ export function App({ page, map, start, note, focus, elsewhere, onParty, onOpen,
   const [share, setShare] = useState("");
   const [filter, setFilter] = useState<Filter>(EVERYTHING);
   const [surprise, setSurprise] = useState(0);
-  const [ends, setEnds] = useState<Ends>({ from: null, to: null }), [routing, setRouting] = useState(false);
+  const [ends, setEnds] = useState<Ends>({ from: null, to: null }), [routing, setRouting] = useState(false), [carding, setCarding] = useState(false);
   const [real, setReal] = useState(() => !SOLO && flag("taste-map-covers"));
   const [mapError, setMapError] = useState(false);
   const [scoringFailed, setScoringFailed] = useState(false), [fans, setFans] = useState<LinkFile | null>(null), asked = useRef<Question>({ people: [], filter: EVERYTHING, surprise: 0 });
@@ -103,12 +105,8 @@ export function App({ page, map, start, note, focus, elsewhere, onParty, onOpen,
     return `Found ${m.ids.length.toLocaleString("en-GB")}. ${best.length - me.picks.length} joined your favourites, and ${(seen.length - me.seen.length).toLocaleString("en-GB")} count as ${page === "anime" ? "seen" : "read"}.`;
   }
 
-  /** The two or three themes this person's favourites share most. */
-  const mostly = useMemo(() => {
-    const total = new Map<string, number>();
-    for (const id of picks) for (const t of byId.get(id)!.tags) if (!map.hidden.includes(t)) total.set(t, (total.get(t) ?? 0) + 1);
-    return [...total].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([t]) => t.toLowerCase());
-  }, [picks, map, byId]);
+  /** The two or three things this person's favourites share most. */
+  const mostly = useMemo(() => inCommon(picks.map((id) => byId.get(id)!), map.shows, map.hidden), [picks, map, byId]);
   const starters = useMemo(() => { const known = words.starters.flatMap((t) => map.shows.find((s) => s.title === t) ?? []); return known.length > 5 ? known : map.clusters.flatMap((c) => map.shows.find((s) => s.cluster === c.id) ?? []); }, [map, words]);
   /** Favourites from the other page that are here too. */
   const carry = mine ? elsewhere.filter((id) => byId.has(id)) : [];
@@ -117,6 +115,12 @@ export function App({ page, map, start, note, focus, elsewhere, onParty, onOpen,
   const themes = (t: string[]) => (t.length ? list.format(t.map((x) => x.toLowerCase())) : "a similar feel");
   const why = (r: Pick) => (group ? r.because.map((b) => `For ${b.who === 0 ? "you" : party[b.who]?.name}, ${b.fans ? `fans of ${byId.get(b.id)!.title} also liked it` : `it's close to ${byId.get(b.id)!.title} (${themes(b.themes.slice(0, 2))})`}.`).join(" ")
     : `Because ${r.because[0]!.who === 0 ? "you like" : `${party[r.because[0]!.who]?.name} likes`} ${byId.get(r.because[0]!.id)!.title}: ${r.because[0]!.fans ? `its fans also liked this${r.because[0]!.themes.length ? `, and both have ${themes(r.because[0]!.themes)}` : ""}` : `both have ${themes(r.because[0]!.themes)}`}.`);
+  /** What the taste card says. Only the anime page has ratings to call a favourite rare by, so manga counts how much of the chart it covers. */
+  const rare = useMemo(() => { const liked = fans && new Map(fans.rows.map(([id, n]) => [id!, n!])); return liked && rarest(picks, { people: fans.people, of: (id) => liked.get(id) }); }, [picks, fans]);
+  const corners = new Set(picks.map((id) => byId.get(id)!.cluster)).size;
+  const card = (name: string) => ({ title: `${name ? `${name}'s` : "My"} ${words.theirs}`, mostly: mostly.length ? `Mostly ${list.format(mostly)}` : "",
+    more: rare && rare.oneIn > 2 ? `Rarest pick: ${byId.get(rare.id)!.title}, liked by about 1 in ${rare.oneIn.toLocaleString("en-GB")} anime fans` : corners > 1 ? `Reaches ${corners} of the chart's ${map.clusters.length} corners` : "",
+    credit: `Made with Taste Map. ${page === "anime" ? "Anime" : "Most"} details: ${map.credit?.name ?? "anime-offline-database"} (${map.credit?.licence ?? "ODbL 1.0"}).${rare && fans?.from ? ` Ratings: ${fans.from.name} (${fans.from.licence}).` : ""}` });
   const names = party.filter((p) => p.picks.length > 0).map((p, i) => (i === 0 && p === party[0] ? "you" : p.name));
 
   return (
@@ -155,7 +159,8 @@ export function App({ page, map, start, note, focus, elsewhere, onParty, onOpen,
         {picks.length > 0 && <section style={{ ["--who" as string]: colours[active] }}><h2>{mine ? words.yours : `${who.name}'s ${words.theirs}`}</h2><p>Mostly {list.format(mostly)}{who.seen.length > 0 && `. ${who.seen.length.toLocaleString("en-GB")} more ${page === "anime" ? "seen" : "read"}`}</p>
           <ul className="stars">{picks.map((id) => <li key={id}><button type="button" className="own" onClick={() => go(id)}><Star />{byId.get(id)!.title}</button></li>)}</ul>
           {picks.length < 3 && <><p className="more">Add a couple more and the suggestions get better.</p><ul className="stars">{starters.filter((s) => !picks.includes(s.id)).slice(0, 8).map((s) => <li key={s.id}><button type="button" onClick={() => { toggle(s.id); setSelected(null); }}><Star />{s.title}</button></li>)}</ul></>}</section>}
-        <section><RouteFinder page={page} shows={map.shows} byId={byId} ends={ends} stops={stops} known={who} open={routing} onOpen={(open) => { setRouting(open); if (open && ends.from === null && picks[0]) setEnds({ ...ends, from: picks[0] }); }} onEnds={(e) => { setEnds(e); if (e.from === null && e.to === null) galaxy.current?.home(); }} onGo={go} /></section>
+        <section><RouteFinder page={page} shows={map.shows} byId={byId} ends={ends} stops={stops} known={who} open={routing} onOpen={(open) => { setRouting(open); if (open && ends.from === null && picks[0]) setEnds({ ...ends, from: picks[0] }); }} onEnds={(e) => { setEnds(e); if (e.from === null && e.to === null) galaxy.current?.home(); }} onGo={go} />
+          {picks.length > 0 && <TasteCard page={page} map={map} picks={picks} look={words.look} facts={card} open={carding} onOpen={setCarding} />}</section>
         {scoringFailed && anyone && <p role="alert" className="note">Suggestions didn't load. Refresh to try again.</p>}
         {anyone && !scoringFailed && <section className="next"><h2>{words.next}</h2>{group && <p>For {list.format(names)}. Nobody has {page === "anime" ? "seen" : "read"} these.</p>}
           {turned.length > 0 && <p className="turned">Keeping away from {list.format([...turned.slice(-2).reverse().map((id) => byId.get(id)!.title), ...(turned.length > 2 ? [`${turned.length - 2} more`] : [])])}. <button type="button" className="inline" onClick={() => change(active, (p) => ({ ...p, not: [] }))}>Forget {turned.length > 1 ? "those" : "that"}</button></p>}

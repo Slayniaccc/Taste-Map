@@ -11,7 +11,7 @@ export const NEWSPRINT: Look = { sky: 0xb9e0cc, ink: 0x11211a, people: [0xd8202f
   tints: [0x1d5a43, 0x2b3f86, 0x7a2d6b, 0x8a4212, 0x11616e, 0x33333a, 0x5a4a12, 0x4c2f8c, 0x7c2536, 0x24592a, 0x1f4a78, 0x5b3a2a] };
 const CELL = 0.05;
 /** Joins points with the shortest set of lines, the way constellations are drawn. */
-function joinUp<T extends { x: number; y: number }>(points: T[]): [T, T][] {
+export function joinUp<T extends { x: number; y: number }>(points: T[]): [T, T][] {
   const lines: [T, T][] = [], inside = points.slice(0, 1), outside = points.slice(1);
   while (outside.length) {
     let best: { d: number; from: T; i: number } | null = null;
@@ -22,7 +22,7 @@ function joinUp<T extends { x: number; y: number }>(points: T[]): [T, T][] {
   return lines;
 }
 /** Angle, where the line starts and how wide it gets. Fixed numbers, so the page looks the same each time. */
-const SPEED = Array.from({ length: 150 }, (_, i): [number, number, number] => { const n = (k: number) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); }; return [((i + n(1) * 0.8) / 150) * Math.PI * 2, 1.24 + n(2) * 0.26, 0.005 + n(3) * 0.022]; });
+export const SPEED = Array.from({ length: 150 }, (_, i): [number, number, number] => { const n = (k: number) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); }; return [((i + n(1) * 0.8) / 150) * Math.PI * 2, 1.24 + n(2) * 0.26, 0.005 + n(3) * 0.022]; });
 const cellOf = (x: number, y: number) => `${Math.floor(x / CELL)},${Math.floor(y / CELL)}`;
 
 /** One person's favourites, joined up in their own colour. */

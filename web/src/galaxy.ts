@@ -27,7 +27,7 @@ const cellOf = (x: number, y: number) => `${Math.floor(x / CELL)},${Math.floor(y
 
 /** One person's favourites, joined up in their own colour. */
 export type Group = { ids: number[]; color: number };
-export type Galaxy = { light(groups: Group[], recommended: Set<number>): void; route(ids: number[]): void; focus(id: number): void; home(): void; select(id: number | null): void; destroy(): void; at(id: number): { x: number; y: number } };
+export type Galaxy = { light(groups: Group[], recommended: Set<number>): void; route(ids: number[]): void; years(until: number | null, covered?: number): void; focus(id: number): void; home(): void; select(id: number | null): void; destroy(): void; at(id: number): { x: number; y: number } };
 
 export async function createGalaxy(host: HTMLElement, map: BaseMap, onSelect: (id: number) => void, look: Look = NIGHT): Promise<Galaxy> {
   const { sky: SKY, ink: INK, tints: COLOURS } = look;
@@ -59,14 +59,17 @@ export async function createGalaxy(host: HTMLElement, map: BaseMap, onSelect: (i
     const middle = members.filter((s) => Math.hypot(s.x - c.x, s.y - c.y) < 0.3);
     const t = new Text({ text: c.label, anchor: { x: 0.5, y: 1 }, resolution: Math.max(2, devicePixelRatio), style: { fill: INK, fontSize: look.labelSize, fontFamily: `"${look.font}", serif`, stroke: { color: SKY, width: 5 } } });
     labels.addChild(t);
-    return { ...c, t, top: middle.map((s) => s.y).sort((a, b) => a - b)[Math.floor(middle.length * 0.12)] ?? c.y, figure: joinUp(middle.slice(0, 7)) };
+    return { ...c, t, years: members.flatMap((s) => s.year ?? []).sort((a, b) => a - b), top: middle.map((s) => s.y).sort((a, b) => a - b)[Math.floor(middle.length * 0.12)] ?? c.y, figure: joinUp(middle.slice(0, 7)) };
   });
 
   let zoom = 1, cx = 0, cy = 0, selected: number | null = null, queued = false, frame = 0;
   let groups: Group[] = [], lit = new Map<number, number>(), hinted = new Set<number>();
   let stops: { id: number; name: Text }[] = [], travelled = 0, journey = 0;      // a route, and how many of its steps are drawn so far
-  const unit = () => Math.min(app.screen.width, app.screen.height) * 0.42 * zoom;
-  const toScreen = (x: number, y: number) => ({ x: app.screen.width / 2 + (x - cx) * unit(), y: app.screen.height / 2 + (y - cy) * unit() });
+  let until: number | null = null, covered = 0;       // while the years are playing: only what was out by then, above the controls
+  const high = () => app.screen.height - covered;
+  const out = (s: { year?: number }) => until === null || (s.year ?? Infinity) <= until;
+  const unit = () => Math.min(app.screen.width, high()) * 0.42 * zoom;
+  const toScreen = (x: number, y: number) => ({ x: app.screen.width / 2 + (x - cx) * unit(), y: high() / 2 + (y - cy) * unit() });
 
   function drawPlate() {
     const o = toScreen(0, 0), r = unit();
@@ -85,43 +88,44 @@ export async function createGalaxy(host: HTMLElement, map: BaseMap, onSelect: (i
 
   function draw() {
     queued = false;
-    const chosen = lit.size > 0 || stops.length > 0, on = new Set(stops.map((s) => s.id)), small = Math.min(1, Math.max(0.62, Math.min(app.screen.width, app.screen.height) / 620));
+    const chosen = until === null && (lit.size > 0 || stops.length > 0), on = new Set(stops.map((s) => s.id)), small = Math.min(1, Math.max(0.62, Math.min(app.screen.width, app.screen.height) / 620));
     const grow = Math.min(2.4, 0.75 + zoom * 0.25) * small;
     host.dataset.moved = String(Math.abs(zoom - 1) > 0.02 || Math.hypot(cx, cy) > 0.02);
     drawPlate();
     lines.clear();
-    for (const r of regions) for (const [a, b] of r.figure) { const p = toScreen(a.x, a.y), q = toScreen(b.x, b.y); lines.moveTo(p.x, p.y).lineTo(q.x, q.y).stroke({ width: 1, color: INK, alpha: chosen ? 0.2 : 0.42 }); }
+    for (const r of regions) for (const [a, b] of r.figure) if (out(a) && out(b)) { const p = toScreen(a.x, a.y), q = toScreen(b.x, b.y); lines.moveTo(p.x, p.y).lineTo(q.x, q.y).stroke({ width: 1, color: INK, alpha: chosen ? 0.2 : 0.42 }); }
     for (const [id, { star, bright, size }] of stars) {
-      const s = byId.get(id)!, p = toScreen(s.x, s.y), own = lit.has(id), hint = hinted.has(id) && !stops.length;
+      const s = byId.get(id)!, p = toScreen(s.x, s.y), own = lit.has(id), hint = hinted.has(id) && !stops.length && until === null, fresh = until !== null && s.year === until;
       star.position.set(p.x, p.y);
-      star.visible = p.x > -20 && p.y > -20 && p.x < app.screen.width + 20 && p.y < app.screen.height + 20;
+      star.visible = out(s) && p.x > -20 && p.y > -20 && p.x < app.screen.width + 20 && p.y < app.screen.height + 20;
       const stop = on.has(id);
       star.texture = bright || own || hint || stop ? sparkle : round;
       star.tint = own ? lit.get(id)! : stop ? look.ring : hint ? look.hint : COLOURS[s.cluster % COLOURS.length]!;
-      star.alpha = stop || hint ? 1 : own ? (stops.length ? 0.55 : 1) : chosen ? look.dimmed : look.resting;
-      star.scale.set((own ? 0.95 : stop ? 0.85 : hint ? 0.38 + Math.min(0.24, (zoom - 1) * 0.12) : bright ? size : size * look.dot) * grow);
+      star.alpha = stop || hint || fresh ? 1 : own ? (stops.length ? 0.55 : 1) : chosen ? look.dimmed : look.resting;
+      star.scale.set((own ? 0.95 : stop ? 0.85 : hint ? 0.38 + Math.min(0.24, (zoom - 1) * 0.12) : (bright ? size : size * look.dot) * (fresh ? 2 : 1)) * grow);
       star.zIndex = own || stop ? 2 : hint ? 1 : 0;
     }
     mine.clear();
     const own = [...lit.keys()].map((id) => { const s = byId.get(id)!; return toScreen(s.x, s.y); });
-    for (const { ids, color } of groups) for (const [a, b] of joinUp(ids.map((id) => { const s = byId.get(id)!; return toScreen(s.x, s.y); }))) mine.moveTo(a.x, a.y).lineTo(b.x, b.y).stroke({ width: 2, color, alpha: stops.length ? 0.35 : 1 });
-    for (const { ids, color } of groups) for (const id of ids) if (lit.get(id) !== color) { const s = byId.get(id)!, p = toScreen(s.x, s.y); mine.circle(p.x, p.y, 8 * grow).stroke({ width: 2.5, color }); }   // shared with someone drawn first
-    if (selected !== null) { const s = byId.get(selected)!, p = toScreen(s.x, s.y), r = 9 + 5 * grow; mine.circle(p.x, p.y, r).stroke({ width: 2, color: look.ring }); }
+    for (const { ids, color } of groups) for (const [a, b] of joinUp(ids.filter((id) => out(byId.get(id)!)).map((id) => { const s = byId.get(id)!; return toScreen(s.x, s.y); }))) mine.moveTo(a.x, a.y).lineTo(b.x, b.y).stroke({ width: 2, color, alpha: stops.length ? 0.35 : 1 });
+    for (const { ids, color } of groups) for (const id of ids) if (lit.get(id) !== color && out(byId.get(id)!)) { const s = byId.get(id)!, p = toScreen(s.x, s.y); mine.circle(p.x, p.y, 8 * grow).stroke({ width: 2.5, color }); }   // shared with someone drawn first
+    if (selected !== null && out(byId.get(selected)!)) { const s = byId.get(selected)!, p = toScreen(s.x, s.y), r = 9 + 5 * grow; mine.circle(p.x, p.y, r).stroke({ width: 2, color: look.ring }); }
 
     const placed: { x: number; y: number; w: number; h: number }[] = own.map((p) => ({ ...p, w: 14, h: 14 }));   // never cover a favourite
     const clear = (box: (typeof placed)[number]) => box.x - box.w > 0 && box.x + box.w < app.screen.width && box.y - box.h > 0 && box.y + box.h < app.screen.height && !placed.some((o) => Math.abs(o.x - box.x) < o.w + box.w && Math.abs(o.y - box.y) < o.h + box.h);
     drawRoute(grow, small, placed, clear);
-    for (const n of regions) {                        // skip a name that would cover another or run off the edge
+    for (const n of regions) {                        // skip a name that would cover another, run off the edge, or has fewer than 12 shows out yet
       n.t.scale.set(small < 1 ? 0.76 : 1);
       const p = toScreen(n.x, n.top), box = { x: p.x, y: p.y - 24, w: n.t.width / 2 + 6, h: n.t.height / 2 + 2 };
       n.t.position.set(p.x, p.y - 12);
-      n.t.visible = zoom < 4 && box.x - box.w > 0 && box.x + box.w < app.screen.width && box.y - box.h > 0 && !placed.some((o) => Math.abs(o.x - box.x) < o.w + box.w && Math.abs(o.y - box.y) < o.h + box.h);
+      n.t.visible = (until === null || (n.years[11] ?? Infinity) <= until) && zoom < 4 && box.x - box.w > 0 && box.x + box.w < app.screen.width && box.y - box.h > 0 && !placed.some((o) => Math.abs(o.x - box.x) < o.w + box.w && Math.abs(o.y - box.y) < o.h + box.h);
       if (n.t.visible) placed.push(box);
     }
     app.render();
   }
   /** The route so far, with each stop's name wherever it fits. The two ends choose first. */
   function drawRoute(grow: number, small: number, placed: { x: number; y: number; w: number; h: number }[], clear: (box: { x: number; y: number; w: number; h: number }) => boolean) {
+    if (until !== null) { for (const s of stops) s.name.visible = false; return; }
     const at = stops.map(({ id }) => { const s = byId.get(id)!; return toScreen(s.x, s.y); });
     for (let i = 0; i < Math.min(travelled, at.length - 1); i++) { const a = at[i]!, b = at[i + 1]!, part = Math.min(1, travelled - i); mine.moveTo(a.x, a.y).lineTo(a.x + (b.x - a.x) * part, a.y + (b.y - a.y) * part).stroke({ width: 3.5, color: look.ring }); }
     for (const p of at) placed.push({ ...p, w: 12, h: 12 });
@@ -142,17 +146,17 @@ export async function createGalaxy(host: HTMLElement, map: BaseMap, onSelect: (i
   const redraw = () => { if (!queued) { queued = true; frame = requestAnimationFrame(draw); } };   // draws only when something changed
 
   function nearest(sx: number, sy: number): number | null {
-    const x = (sx - app.screen.width / 2) / unit() + cx, y = (sy - app.screen.height / 2) / unit() + cy, reach = 14 / unit();
+    const x = (sx - app.screen.width / 2) / unit() + cx, y = (sy - high() / 2) / unit() + cy, reach = 14 / unit();
     let best: number | null = null, distance = reach;
     const r = Math.ceil(reach / CELL), gx = Math.floor(x / CELL), gy = Math.floor(y / CELL);
     for (let i = gx - r; i <= gx + r; i++) for (let j = gy - r; j <= gy + r; j++) for (const id of grid.get(`${i},${j}`) ?? []) {
-      const s = byId.get(id)!, d = Math.hypot(s.x - x, s.y - y);
+      const s = byId.get(id)!, d = out(s) ? Math.hypot(s.x - x, s.y - y) : Infinity;
       if (d < distance) { distance = d; best = id; }
     }
     return best;
   }
   function zoomAt(sx: number, sy: number, factor: number) {
-    const next = Math.min(20, Math.max(0.6, zoom * factor)), dx = (sx - app.screen.width / 2) / unit(), dy = (sy - app.screen.height / 2) / unit(), ratio = zoom / next;
+    const next = Math.min(20, Math.max(0.6, zoom * factor)), dx = (sx - app.screen.width / 2) / unit(), dy = (sy - high() / 2) / unit(), ratio = zoom / next;
     cx += dx * (1 - ratio); cy += dy * (1 - ratio); zoom = next; redraw();
   }
 
@@ -192,6 +196,10 @@ export async function createGalaxy(host: HTMLElement, map: BaseMap, onSelect: (i
         }
       }
       redraw();
+    },
+    years(next, under = 0) {
+      if (until === null && next !== null) { cx = 0; cy = 0; zoom = 1; }           // start from the whole sky
+      until = next; covered = next === null ? 0 : under; redraw();
     },
     destroy() { cancelAnimationFrame(frame); cancelAnimationFrame(journey); queued = true; /* so nothing asks to draw again */ app.destroy(true, { children: true, texture: true }); },
   };

@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { inCommon, rarest } from "./card";
 import { TasteCard } from "./card-panel";
 import type { Page } from "./code";
@@ -15,6 +15,7 @@ import { useShield } from "./shield";
 import { Star } from "./star";
 import { EVERYTHING, type Filter, type Person, type Pick, type Together, type LinkFile } from "./suggest";
 import { LIMIT, list, PAGES, SOLO } from "./words";
+import { Years } from "./years";
 
 const hex = (c: number) => `#${c.toString(16).padStart(6, "0")}`;
 
@@ -39,7 +40,7 @@ export function App({ page, map, start, note, focus, elsewhere, onParty, onOpen,
   const [share, setShare] = useState("");
   const [filter, setFilter] = useState<Filter>(EVERYTHING);
   const [surprise, setSurprise] = useState(0);
-  const [ends, setEnds] = useState<Ends>({ from: null, to: null }), [routing, setRouting] = useState(false), [carding, setCarding] = useState(false);
+  const [ends, setEnds] = useState<Ends>({ from: null, to: null }), [routing, setRouting] = useState(false), [carding, setCarding] = useState(false), [visits, setVisits] = useState(0);   // counted because going somewhere on the chart closes the years
   const [real, setReal] = useState(() => !SOLO && flag("taste-map-covers"));
   const [mapError, setMapError] = useState(false);
   const [scoringFailed, setScoringFailed] = useState(false), [fans, setFans] = useState<LinkFile | null>(null), asked = useRef<Question>({ people: [], filter: EVERYTHING, surprise: 0 });
@@ -75,17 +76,18 @@ export function App({ page, map, start, note, focus, elsewhere, onParty, onOpen,
   useEffect(() => { galaxy.current?.light(party.map((p, i) => ({ ids: p.picks, color: words.look.people[i]! })).filter((g) => g.ids.length), new Set(recs.map((r) => r.id))); }, [party, recs, ready, words]);
   useEffect(() => { galaxy.current?.select(selected); }, [selected, ready]);
   const way = stops?.map((s) => s.id).join() ?? "";                  // the same route found again doesn't start over
-  useEffect(() => { galaxy.current?.route(way ? way.split(",").map(Number) : []); if (way) setSelected(null); }, [way, ready]);
+  useEffect(() => { galaxy.current?.route(way ? way.split(",").map(Number) : []); if (way) { setSelected(null); setVisits((n) => n + 1); } }, [way, ready]);
 
   const q = useDeferredValue(plain(query));
   const found = useMemo(() => find(map.shows, q), [q, map]);
+  const setYear = useCallback((year: number | null, covered: number) => galaxy.current?.years(year, covered), []);
   const show = selected === null ? undefined : byId.get(selected);
   const change = (i: number, edit: (p: Person) => Person) => setParty((all) => all.map((p, k) => (k === i ? edit(p) : p)));
   const toggle = (id: number) => change(active, (p) => (p.picks.includes(id) ? { ...p, picks: p.picks.filter((x) => x !== id) } : p.picks.length < LIMIT ? { ...p, picks: [...p.picks, id], seen: p.seen.filter((x) => x !== id), not: p.not?.filter((x) => x !== id) } : p));
   const see = (id: number) => change(active, (p) => ({ ...p, seen: p.seen.includes(id) ? p.seen.filter((x) => x !== id) : [...p.seen, id] }));
   /** Never suggests it again, and holds back shows that are closer to it than to any favourite. */
   const refuse = (id: number) => change(active, (p) => ({ ...p, not: p.not?.includes(id) ? p.not.filter((x) => x !== id) : [...(p.not ?? []), id] }));
-  const go = (id: number) => { setSelected(id); setQuery(""); galaxy.current?.focus(id); };
+  const go = (id: number) => { setSelected(id); setQuery(""); setVisits((n) => n + 1); galaxy.current?.focus(id); };
   /** Opens the route finder with this show as one end, and a favourite as the other. */
   const routeTo = (id: number) => { const start = picks.find((p) => p !== id) ?? null; setEnds(picks.includes(id) ? { from: id, to: null } : { from: start, to: id }); setRouting(true); setTimeout(() => document.getElementById("route")?.scrollIntoView({ block: "start" })); };
   const pickFor = (i: number) => { setActive(i); setSelected(null); search.current?.scrollIntoView({ block: "center" }); search.current?.focus({ preventScroll: true }); };
@@ -125,7 +127,7 @@ export function App({ page, map, start, note, focus, elsewhere, onParty, onOpen,
 
   return (
     <div className="app">
-      <div ref={host} className="sky">{!mapError && <button type="button" className="whole" onClick={() => galaxy.current?.home()}>Whole chart</button>}{mapError && <p>The map can't draw on this device. Everything is in the list.</p>}</div>
+      <div ref={host} className="sky">{!mapError && <button type="button" className="whole" onClick={() => galaxy.current?.home()}>Whole chart</button>}{ready && <Years key={visits} shows={map.shows} onYear={setYear} />}{mapError && <p>The map can't draw on this device. Everything is in the list.</p>}</div>
       <main className="sheet">
         <header><h1>Taste Map</h1>
           <nav aria-label="Charts">{(["anime", "manga"] as const).map((p) => <a key={p} href={`#${p}`} aria-current={p === page ? "page" : undefined} onClick={() => onOpen(p)}>{PAGES[p].tab}</a>)}</nav></header>

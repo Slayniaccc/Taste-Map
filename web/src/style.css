@@ -97,3 +97,11 @@ select, textarea, .panel input:not([type="file"]) { display: block; width: 100%;
 .said { display: flex; flex-wrap: wrap; gap: 0 20px; } .next .turned { margin-top: 8px; }
 
 #card { margin-top: 4px; } #card .acts { gap: 10px 12px; } .tastecard { display: block; width: 100%; height: auto; border: var(--rule) solid var(--navy); }
+
+/* The years play along the bottom of the chart. The bar is very slightly see-through on purpose: Chrome can leave a black band above the chart when something solid covers one of its edges. */
+.when { position: absolute; z-index: 1; right: 20px; bottom: 20px; min-height: 40px; padding: 6px 16px; border: var(--rule) solid var(--whole, #9fb0ee); background: var(--whole-bg, var(--sky)); color: var(--on-sky); font-weight: 650; } .when:hover { background: #fff; color: var(--navy); }
+.years { position: absolute; z-index: 1; inset: auto 0 0; display: grid; grid-template-columns: auto 118px minmax(0, 1fr) auto; align-items: center; gap: 16px; padding: 12px 20px; border-top: 1px solid #9fb0ee; background: rgb(20 32 94 / .95); color: #fff; }
+.years b { display: block; font: 400 42px/1 var(--title); font-variant-numeric: tabular-nums; } .years small { color: #cfd9ff; font-size: 14px; } .years input { width: 100%; height: 40px; margin: 0; accent-color: var(--gold); }
+.play { display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: var(--gold); } .play svg { width: 24px; height: 24px; fill: var(--navy); } .shut { min-height: 40px; padding: 4px 2px; border: 0; background: none; color: #fff; font-weight: 650; text-decoration: underline; text-underline-offset: 4px; }
+.sky:has(.years) .whole { bottom: 100px; } .when:focus-visible, .years :focus-visible { outline-color: var(--gold); }
+@media (max-width: 800px) { .when { right: 12px; bottom: 12px; } .years { grid-template-columns: auto 92px minmax(0, 1fr) auto; gap: 12px; padding: 8px 14px; } .years b { font-size: 32px; } .years small { font-size: 13px; } .play { width: 44px; height: 44px; } .sky:has(.years) .whole { bottom: 74px; } }

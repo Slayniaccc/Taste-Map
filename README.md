@@ -27,7 +27,7 @@ Add `#manga` to the address for the manga page.
 - "Add a friend" compares tastes and suggests shows for a watch party. A friend code is text that holds someone's favourites; nothing is stored online.
 - Filters, a surprise slider, and which chapter to read after the anime.
 - Each theme match names a firm theme, one that at least two of the dataset's tags agree on, that fewer than a fifth of titles have. A weak match isn't shown.
-- Covers are drawn from each show's themes. Real AniList covers are an option, off by default, on your own copy only.
+- Shows each title's real cover, from AniList. It asks only for the titles on screen and keeps none of the pictures. A cover drawn from the title's themes fills in while one loads, where AniList has none, or everywhere if you switch "Real covers" off.
 
 ## How good are the suggestions?
 
@@ -66,7 +66,9 @@ About one place in ten goes to a show from 2025 or later that the ratings don't 
 - The live AniList import and Wikipedia summaries were tested with stand-in servers only.
 - A theme is firm when at least two of a title's tags name it. A title with fewer than two firm themes counts its first three as firm, so some stray themes still count there.
 - Series whose parts start with different words are joined by hand, by AniList ID, in `web/tools/import-anime.ts`. Only the 1,000 best-known titles were checked, so less-known series can still be split.
-- Cover pictures were checked by hand for the 100 best-known titles on each page only.
+- The drawn covers were checked by hand for the 100 best-known titles on each page only.
+- Manga covers are looked up by title, so one shows only when AniList has that exact name.
+- AniList allows 30 requests a minute for now, down from 90. Past that, the drawn covers show for a minute.
 - GitHub Pages doesn't let a site set its own headers, so the copy there runs without the security headers in `_headers`.
 
 ## Data and credit
@@ -74,6 +76,8 @@ About one place in ten goes to a show from 2025 or later that the ratings don't 
 Anime data comes from [anime-offline-database](https://github.com/cedya77/anime-offline-database), week 2026-50, under the Open Database License 1.0. It continues the original by [manami-project](https://github.com/manami-project/anime-offline-database), which was archived in July 2026. `catalogue.json`, `manga.json`, `base-map.json` and `manga-map.json` are adapted from it, so they stay under the same licence. Keep the credit line in the app.
 
 "Fans also liked" comes from the [User Animelist Dataset](https://www.kaggle.com/datasets/ramazanturann/user-animelist-dataset) by Ramazan Turan, under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). `web/public/liked.json` holds totals worked out from it, with nothing about any one person. Keep the credit in the app, and don't use it to make money.
+
+Covers belong to their publishers. They load from [AniList](https://anilist.co) while a title is on screen, and none are in this repository. AniList is free for non-commercial use, as its [terms](https://docs.anilist.co/guide/terms-of-use) say, so keep its credit in the app.
 
 Chapter stopping points come from the fan guides listed at the top of `read-from.json`. Guides can disagree by a chapter or so.
 

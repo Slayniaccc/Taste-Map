@@ -41,7 +41,7 @@ export function App({ page, map, start, note, focus, elsewhere, onParty, onOpen,
   const [filter, setFilter] = useState<Filter>(EVERYTHING);
   const [surprise, setSurprise] = useState(0);
   const [ends, setEnds] = useState<Ends>({ from: null, to: null }), [routing, setRouting] = useState(false), [carding, setCarding] = useState(false), [visits, setVisits] = useState(0);   // counted because going somewhere on the chart closes the years
-  const [real, setReal] = useState(() => !SOLO && flag("taste-map-covers"));
+  const [real, setReal] = useState(() => flag("taste-map-covers", true));
   const [mapError, setMapError] = useState(false);
   const [scoringFailed, setScoringFailed] = useState(false), [fans, setFans] = useState<LinkFile | null>(null), asked = useRef<Question>({ people: [], filter: EVERYTHING, surprise: 0 });
   const [series, setSeries] = useState<Map<number, number>>(new Map());
@@ -166,7 +166,7 @@ export function App({ page, map, start, note, focus, elsewhere, onParty, onOpen,
         {scoringFailed && anyone && <p role="alert" className="note">Suggestions didn't load. Refresh to try again.</p>}
         {anyone && !scoringFailed && <section className="next"><h2>{words.next}</h2>{group && <p>For {list.format(names)}. Nobody has {page === "anime" ? "seen" : "read"} these.</p>}
           {turned.length > 0 && <p className="turned">Keeping away from {list.format([...turned.slice(-2).reverse().map((id) => byId.get(id)!.title), ...(turned.length > 2 ? [`${turned.length - 2} more`] : [])])}. <button type="button" className="inline" onClick={() => change(active, (p) => ({ ...p, not: [] }))}>Forget {turned.length > 1 ? "those" : "that"}</button></p>}
-          <Tune page={page} filter={filter} surprise={surprise} covers={real} onFilter={setFilter} onSurprise={setSurprise} onCovers={(on) => { flag("taste-map-covers", on); setReal(on); }} />
+          <Tune page={page} filter={filter} surprise={surprise} covers={real} onFilter={setFilter} onSurprise={setSurprise} onCovers={(on) => { flag("taste-map-covers", true, on); setReal(on); }} />
           {recs.length === 0 && narrowed && <p className="none">Nothing fits those choices. <button type="button" className="inline" onClick={() => setFilter(EVERYTHING)}>Clear them</button></p>}
           <ol>{recs.map((r) => { const s = byId.get(r.id)!; return <li key={r.id}>
             <Cover show={s} page={page} hidden={map.hidden} real={cover(r.id)} />
@@ -180,7 +180,7 @@ export function App({ page, map, start, note, focus, elsewhere, onParty, onOpen,
         <section><BringList page={page} words={words} shows={map.shows} loadIds={loadIds} onList={bring} />
           {party[0]!.seen.length > 0 && <p className="hint">{party[0]!.seen.length.toLocaleString("en-GB")} marked as {page === "anime" ? "seen" : "read"}. <button type="button" className="inline" onClick={() => change(0, (p) => you(p.picks, [], p.not))}>Clear them</button></p>}</section>
         {party[0]!.picks.length > 0 && !SOLO && <section><button type="button" className="share" onClick={() => void makeLink()}>Create share link</button><p role="status" className="link">{/^http/.test(share) ? <a href={share}>{share}</a> : share}</p></section>}
-        {map.credit && <p className="credit">{map.shows.length.toLocaleString("en-GB")} {page === "anime" ? "anime" : "manga, manhwa and manhua. Most themes and all anime details come"} from <a href={map.credit.url}>{map.credit.name}</a>, {map.credit.licence}, begun by manami-project. {page === "anime" ? "One entry per series. Search finds sequels and films too." : "Creators, start years and descriptions were written for this page from general knowledge, so expect the odd mistake."} Drawn covers are made from each title's themes.{fans && <> "Fans also liked" comes from the ratings of {fans.people.toLocaleString("en-GB")} {fans.who ?? "MyAnimeList users"}, up to {fans.until}{fans.from && <>, in the <a href={fans.from.url} target="_blank" rel="noreferrer">{fans.from.name}</a> (<a href={fans.from.licenceUrl} target="_blank" rel="noreferrer">{fans.from.licence}</a>)</>}.</>}</p>}
+        {map.credit && <p className="credit">{map.shows.length.toLocaleString("en-GB")} {page === "anime" ? "anime" : "manga, manhwa and manhua. Most themes and all anime details come"} from <a href={map.credit.url}>{map.credit.name}</a>, {map.credit.licence}, begun by manami-project. {page === "anime" ? "One entry per series. Search finds sequels and films too." : "Creators, start years and descriptions were written for this page from general knowledge, so expect the odd mistake."} {real ? <>Covers come from <a href="https://anilist.co" target="_blank" rel="noreferrer">AniList</a> and belong to their publishers. Where one is missing, it's drawn from the title's themes.</> : "Covers are drawn from each title's themes."}{fans && <> "Fans also liked" comes from the ratings of {fans.people.toLocaleString("en-GB")} {fans.who ?? "MyAnimeList users"}, up to {fans.until}{fans.from && <>, in the <a href={fans.from.url} target="_blank" rel="noreferrer">{fans.from.name}</a> (<a href={fans.from.licenceUrl} target="_blank" rel="noreferrer">{fans.from.licence}</a>)</>}.</>}</p>}
       </main>
     </div>);
 }

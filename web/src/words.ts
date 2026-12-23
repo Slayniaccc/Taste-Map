@@ -2,7 +2,7 @@ import { NEWSPRINT, NIGHT } from "./galaxy";
 import type { Page } from "./code";
 
 export const LIMIT = 10;
-/** A copy with no server behind it: picks stay in this browser, there are no share links, and it can't contact other sites. */
+/** A copy with no server behind it: there are no share links or AniList lists, and the only other site it contacts is AniList, for covers. */
 export const SOLO = import.meta.env.VITE_SOLO === "1";
 export const list = new Intl.ListFormat("en-GB", { type: "conjunction" });
 

@@ -17,7 +17,10 @@ def add(pg, q):
 SEL = 'section[aria-label="Selected show"]'
 CONTRAST = '''()=>{const l=c=>{const v=c.match(/[\\d.]+/g).slice(0,3).map(x=>{x/=255;return x<=.03928?x/12.92:((x+.055)/1.055)**2.4});return .2126*v[0]+.7152*v[1]+.0722*v[2]};const bg=e=>{for(;e;e=e.parentElement){const c=getComputedStyle(e).backgroundColor;if(!/, 0\\)|transparent/.test(c))return c}return "rgb(255,255,255)"};return [...document.querySelectorAll("main p, main h2, main button, main label")].filter(e=>e.offsetParent&&!e.disabled).map(e=>{const a=l(getComputedStyle(e).color),b=l(bg(e));return [(Math.max(a,b)+.05)/(Math.min(a,b)+.05),e.className||e.localName]}).sort((a,b)=>a[0]-b[0])[0]}'''
 with sync_playwright() as p:
-    b = p.chromium.launch(args=['--no-proxy-server']); pg = b.new_page(viewport=dict(width=1280, height=800), device_scale_factor=1.5); logs = []
+    b = p.chromium.launch(args=['--no-proxy-server']); fresh = b.new_page
+    def offline(**k): page = fresh(**k); page.route('https://graphql.anilist.co/', lambda r: r.abort()); return page
+    b.new_page = offline                              # so the tests never ask the real AniList
+    pg = b.new_page(viewport=dict(width=1280, height=800), device_scale_factor=1.5); logs = []
     pg.on('console', lambda m: m.type in ('error', 'warning') and logs.append(m.text)); pg.on('pageerror', lambda e: logs.append('PAGEERROR ' + str(e)))
     ready(pg); ok('map draws under the strict security policy', not [l for l in logs if 'Content Security' in l or 'PAGEERROR' in l], logs[:3])
     at = lambda t, page=pg: page.evaluate('i=>galaxy.at(i)', ID[t])
@@ -60,7 +63,7 @@ with sync_playwright() as p:
     facts = {s['title']: s for s in MAP['shows']}; n.select_option('.tune select >> nth=0', 'short'); n.select_option('.tune select >> nth=1', '2010'); n.check('.tune .tick input >> nth=0'); n.wait_for_timeout(600); f = [facts[t] for t in lit()]
     ok('filters hold: up to 13 episodes, 2010 or later, finished', len(f) == 10 and all(s['eps'] <= 13 and s['year'] >= 2010 and not s.get('on') and not s.get('film') for s in f), [(s['title'], s['eps'], s['year']) for s in f][:3])
     n.select_option('.tune select >> nth=0', 'any'); n.select_option('.tune select >> nth=1', '0'); n.uncheck('.tune .tick input >> nth=0'); n.wait_for_timeout(500); near = lit(); n.locator('.slide input').fill('100'); n.wait_for_timeout(600); far = lit(); ok('"Surprise me" changes the list and still explains it', len(set(near) & set(far)) < 6 and all('Because' in t for t in n.locator('.next .why').all_inner_texts()), far[:4]); n.locator('.slide input').fill('0')
-    ok('every suggestion has a cover', n.locator('.next svg.cover').count() == 10)
+    ok('without AniList, every suggestion still has a drawn cover', n.locator('.next .cover svg').count() == 10 and n.locator('.cover img').count() == 0)
     # friends
     fr = b.new_page(); ready(fr); [add(fr, q) for q in ('nana', 'fruits basket', 'monster')]; fr.click('button:text-is("Copy my code")'); code = fr.input_value('.code'); fr.close()
     n.click('text=Add a friend'); n.fill('#friend', 'Sam'); n.fill('#code', code[:-9]); n.click('text="Add friend"'); n.wait_for_timeout(200); bad = n.locator('.company [role=status]').inner_text(); n.fill('#friend', 'Sam'); n.fill('#code', code); n.click('text="Add friend"'); n.wait_for_selector('text=% alike'); n.wait_for_timeout(600)
@@ -68,12 +71,19 @@ with sync_playwright() as p:
     n.click('text=Add a friend') if not n.locator('#friend').is_visible() else None; n.fill('#friend', 'Jo'); n.click('text="Add friend"'); n.wait_for_selector('text=Add a favourite for Jo'); add(n, 'haikyuu'); n.wait_for_timeout(500); ok('or you can pick for them', "Jo's constellation" in n.locator('main').inner_text() and 'Sam' in n.locator('.next').inner_text() and n.locator('.who button').count() == 3)
     con = n.evaluate(CONTRAST); ok('the new parts are readable too (4.5 or more)', con[0] >= 4.5, con); n.click('.whole') if n.locator('.whole').is_visible() else None; n.evaluate('document.querySelector(".sheet").scrollTop=0'); n.wait_for_timeout(200); n.screenshot(path=OUT + '/together.png')
     n.reload(); n.wait_for_selector('[data-ready]'); n.wait_for_timeout(300); ok('everything is still there after a reload', n.locator('.who button').count() == 3 and n.locator('.own').count() == 10)
-    # real covers
-    n.unroute('https://graphql.anilist.co/'); asked = []
+    # real covers, with a stand-in for AniList
+    n.unroute('https://graphql.anilist.co/'); asked = []; GOOD = 'https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx%d.jpg'
     def art(r):
-        q = json.loads(r.request.post_data); asked.append(q); r.fulfill(headers={'Access-Control-Allow-Origin': '*'}, json=dict(data={k.replace('v', 'm'): dict(media=[dict(coverImage=dict(large='https://s4.anilist.co/file/x/1.png' if i % 2 else 'https://evil.example/1.png'))]) for i, k in enumerate(q['variables'])}))
-    n.route('https://graphql.anilist.co/', art); n.route('https://s4.anilist.co/**', lambda r: r.fulfill(content_type='image/svg+xml', body='<svg xmlns="http://www.w3.org/2000/svg" width="80" height="114"><rect width="80" height="114" fill="red"/></svg>')); n.check('text=Real covers'); n.wait_for_selector('img.cover', state='attached'); n.wait_for_timeout(400)
-    ok('real covers come from AniList in one request, and no other address is trusted', len(asked) == 1 and n.locator('img.cover').count() == 5 and n.evaluate('[...document.querySelectorAll("img.cover")].every(i=>i.src.startsWith("https://s4.anilist.co/"))'), (len(asked), n.locator('img.cover').count()))
+        v = json.loads(r.request.post_data)['variables']; asked.append(v); send = lambda i, k: dict(large=(GOOD % i, 'https://evil.example/1.jpg', GOOD.replace('bx%d', 'default'))[k % 3])
+        data = dict(Page=dict(media=[dict(id=i, coverImage=send(i, k)) for k, i in enumerate(v['ids'])][::-1])) if 'ids' in v else {k.replace('v', 'm'): dict(media=[dict(title=dict(romaji='Another title', english=None), synonyms=[], coverImage=send(1, 0)), dict(title=dict(romaji='', english=t if i % 2 else 'Not this one'), synonyms=[], coverImage=send(100 + i, 0))]) for i, (k, t) in enumerate(v.items())}
+        r.fulfill(headers={'Access-Control-Allow-Origin': '*'}, json=dict(data=data))
+    def anilist(page): page.route('https://graphql.anilist.co/', art); page.route('https://s4.anilist.co/**', lambda r: r.fulfill(content_type='image/svg+xml', body='<svg xmlns="http://www.w3.org/2000/svg" width="230" height="325"><rect width="230" height="325" fill="red"/></svg>'))
+    anilist(n); n.reload(); n.wait_for_selector('.next .cover img', timeout=20000); n.wait_for_timeout(700); ids = asked[-1]['ids']; pics = n.locator('.next .cover img')
+    ok("real covers are on from the start: each show gets its own, and only from AniList's picture address", sorted(pics.evaluate_all('e=>e.map(i=>i.src)')) == sorted(GOOD % i for i in ids[::3]) and n.locator('.next .cover svg').count() == 10, (len(asked), len(ids), pics.count()))
+    ok('they fill the space', pics.first.evaluate('i=>{const a=i.getBoundingClientRect(),b=i.parentElement.getBoundingClientRect();return i.naturalWidth===230&&a.width===b.width&&a.height===b.height&&a.width>70}'))
+    n.uncheck('text=Real covers'); n.wait_for_timeout(200); off = pics.count(); n.reload(); n.wait_for_selector('.next .cover svg', timeout=20000); count = len(asked); n.wait_for_timeout(700); ok("switching them off is remembered, and AniList isn't asked", off == 0 and pics.count() == 0 and len(asked) == count and not n.is_checked('text=Real covers'))
+    n.unroute('https://s4.anilist.co/**'); n.route('https://s4.anilist.co/**', lambda r: r.fulfill(status=404, body='')); n.check('text=Real covers'); n.wait_for_timeout(900); ok("a picture that won't load leaves the drawn cover", len(asked) == count + 1 and pics.count() == 0 and n.locator('.next .cover svg').count() == 10, (len(asked) - count, pics.count()))
+    k = b.new_page(); anilist(k); ready(k, BASE + '/#manga'); add(k, 'berserk'); k.wait_for_selector('.next .cover img', timeout=20000); k.wait_for_timeout(700); ok("a manga's cover only shows when AniList has that exact title", 3 <= k.locator('.next .cover img').count() <= 7 and k.evaluate('[...document.querySelectorAll(".next .cover img")].every(i=>/bx1\\d\\d\\.jpg$/.test(i.src))'), k.locator('.next .cover img').count()); k.close()
     ok('none of it breaks the security policy', nl == [], nl[:2]); n.close()
     # where to read, and the extension
     e = b.new_page(); e.add_init_script('window.sent=[];const shows=[{id:145064,title:"Jujutsu Kaisen",season:2,episode:5,progress:29,out:59,done:false,chapter:0}];const say=()=>postMessage({from:"spoiler-shield",type:"list",shows},location.origin);addEventListener("message",ev=>{const m=ev.data;if(m?.to!=="spoiler-shield")return;sent.push(m);if(m.type==="watched"){shows[0].progress+=m.by;shows[0].episode+=m.by}say()})')

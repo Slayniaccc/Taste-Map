@@ -24,4 +24,5 @@ export function saveParty(page: Page, [me, ...friends]: Party) {
     localStorage.setItem(`${key}-friends`, JSON.stringify(friends));
   } catch { /* private window */ }
 }
-export const flag = (name: string, on?: boolean): boolean => { try { if (on !== undefined) localStorage.setItem(name, on ? "1" : ""); return localStorage.getItem(name) === "1"; } catch { return on ?? false; } };
+/** Reads or changes a saved yes or no. Until someone changes it, it's whatever it starts as. */
+export const flag = (name: string, starts: boolean, on?: boolean): boolean => { try { if (on !== undefined) localStorage.setItem(name, on ? "1" : ""); const kept = localStorage.getItem(name); return kept === null ? starts : kept === "1"; } catch { return on ?? starts; } };

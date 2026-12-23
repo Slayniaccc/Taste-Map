@@ -37,7 +37,7 @@ export function BringList({ page, words, shows, loadIds, onList }: { page: Page;
         <input id="mal" type="file" accept=".xml,.gz" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void take(async () => readMal(await unpack(f), page)); }} /></div>
       <form onSubmit={(e) => { const text = field(e); if (text) void take(async () => readTitles(text)); }}>
         <label htmlFor="titles">Or paste titles, one per line</label><textarea id="titles" name="v" rows={4} maxLength={200_000} placeholder={page === "anime" ? "Monster 9/10\nHaikyuu!!" : "Berserk 10/10\nNana"} /><button disabled={busy}>Add these</button></form>
-      {SOLO && <p className="hint">Importing by AniList username works in your own copy of the app. This page can't contact other sites.</p>}
+      {SOLO && <p className="hint">Importing by AniList username works in your own copy of the app.</p>}
       <p role="status">{said}</p>
       {missed.length > 0 && <details className="missed"><summary>{missed.length} not on this chart</summary><p>{missed.slice(0, 60).join(", ")}{missed.length > 60 ? `, and ${missed.length - 60} more` : ""}</p></details>}
       <p className="hint">{`Your ten best-rated become your favourites. The rest count as ${page === "anime" ? "seen" : "read"}, so they won't be suggested.`}</p>
@@ -98,7 +98,7 @@ export function Tune({ page, filter, surprise, covers, onFilter, onSurprise, onC
       </div>
       {page === "anime" ? <label className="tick"><input type="checkbox" checked={filter.finished} onChange={(e) => onFilter({ ...filter, finished: e.target.checked })} />Finished, with no more on the way</label>
         : <label className="tick"><input type="checkbox" checked={filter.noAnime} onChange={(e) => onFilter({ ...filter, noAnime: e.target.checked })} />No anime on the other page</label>}
-      {!SOLO && <label className="tick"><input type="checkbox" checked={covers} onChange={(e) => onCovers(e.target.checked)} /><span>Real covers<small>Asks AniList for the titles on screen.</small></span></label>}
+      <label className="tick"><input type="checkbox" checked={covers} onChange={(e) => onCovers(e.target.checked)} /><span>Real covers<small>From AniList, which is asked for the titles on screen.</small></span></label>
     </div>);
 }
 

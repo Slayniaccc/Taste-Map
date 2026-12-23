@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import type { MapShow } from "./map";
 import type { Page } from "./code";
+import { plain } from "./lists";
+import type { MapShow } from "./map";
 
 /**
  * Cover art drawn from a title's own themes, printed like an old matchbox label: two flat inks on coloured paper.
- * Nothing here copies a real cover. Your own copy can swap in the real ones from AniList (see useRealCovers).
+ * It shows until the real cover has loaded, or when there isn't one (see useRealCovers).
  * Pictures sit in a 48 by 48 box. Each is [filled shapes, cut-out details].
  */
 const PICTURES: Record<string, [string, string?]> = {
@@ -89,12 +90,11 @@ export function pictureFor(s: Pick<MapShow, "id" | "genres" | "tags" | "firm">, 
 }
 
 export function Cover({ show, page, real, hidden }: { show: MapShow; page: Page; real?: string; hidden: string[] }) {
-  const [broken, setBroken] = useState(false);
-  if (real && !broken) return <img className="cover" src={real} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />;
+  const [broken, setBroken] = useState("");
   const papers = PAPERS[page], [paper, shape, ink] = papers[Math.floor(mix(show.id, 1) * papers.length)]!, [solid, detail] = PICTURES[pictureFor(show, hidden)]!;
   const behind = Math.floor(mix(show.id, 2) * 5), size = 0.92 + mix(show.id, 3) * 0.3, tilt = Math.round((mix(show.id, 4) - 0.5) * 26), x = 40 + (mix(show.id, 5) - 0.5) * 12, y = 58 + (mix(show.id, 6) - 0.5) * 18;
   return (
-    <svg className="cover" viewBox="0 0 80 114" aria-hidden="true" focusable="false">
+    <div className="cover"><svg viewBox="0 0 80 114" aria-hidden="true" focusable="false">
       <rect width="80" height="114" fill={paper} />
       {behind === 0 && <circle cx={x} cy={y} r="31" fill={shape} />}
       {behind === 1 && <path d="M0 72 80 34V114H0Z" fill={shape} />}
@@ -106,31 +106,46 @@ export function Cover({ show, page, real, hidden }: { show: MapShow; page: Page;
         {detail && <path d={detail} fill={/Z/.test(detail) ? paper : "none"} stroke={paper} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />}
       </g>
       <rect x="3" y="3" width="74" height="108" fill="none" stroke={ink} strokeWidth="1.6" />
-    </svg>);
+    </svg>{real && real !== broken && <img src={real} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(real)} />}</div>);
 }
 
-/** Only this address is ever shown, whatever AniList sends back. */
-const SAFE = /^https:\/\/s4\.anilist\.co\/file\/[\w./-]+$/;
+/** Pictures are only ever loaded from here, whatever AniList sends back. Its stand-in for a missing cover doesn't count as one. */
+const SAFE = /^https:\/\/s4\.anilist\.co\/file\/[\w./-]+$/, BLANK = /\/default\.\w+$/;
+type Found = { id?: unknown; title?: { romaji?: unknown; english?: unknown } | null; synonyms?: unknown; coverImage?: { large?: unknown } | null } | null;
+
+/** One question for every title on screen. Anime here have AniList's own numbers. Manga use their anime's number, so those are looked up by name. */
+export function question(page: Page, shows: MapShow[]): { query: string; variables: Record<string, unknown> } {
+  if (page === "anime") return { query: "query ($ids: [Int]) { Page(perPage: 50) { media(id_in: $ids, type: ANIME) { id coverImage { large } } } }", variables: { ids: shows.map((s) => s.id) } };
+  return { query: `query (${shows.map((_, i) => `$v${i}: String`).join(", ")}) { ${shows.map((_, i) => `m${i}: Page(perPage: 5) { media(search: $v${i}, type: MANGA, format_not: NOVEL, sort: SEARCH_MATCH) { title { romaji english } synonyms coverImage { large } } }`).join(" ")} }`, variables: Object.fromEntries(shows.map((s, i) => [`v${i}`, s.title])) };
+}
+/** The cover addresses in AniList's answer. Searching by name nearly always finds something, so a manga's cover only counts when the name is the same. */
+export function addresses(page: Page, shows: MapShow[], data: unknown): Map<number, string> {
+  const pages = (data ?? {}) as Record<string, { media?: Found[] | null } | null>, found = new Map<number, string>();
+  shows.forEach((s, i) => {
+    const mine = new Set([s.title, ...(s.alt ?? [])].map(plain)), named = (m: Found) => [m?.title?.english, m?.title?.romaji, ...(Array.isArray(m?.synonyms) ? m.synonyms : [])].some((t) => typeof t === "string" && mine.has(plain(t)));
+    const url = (page === "anime" ? pages.Page : pages[`m${i}`])?.media?.find((m) => (page === "anime" ? m?.id === s.id : named(m)))?.coverImage?.large;
+    if (typeof url === "string" && SAFE.test(url) && !BLANK.test(url)) found.set(s.id, url);
+  });
+  return found;
+}
+
 const seen = new Map<string, string>();       // kept while the page is open, so nothing is asked for twice
 let restUntil = 0;
 
-/** In your own copy, with "Real covers" on: asks AniList for the few titles on screen, in one request. */
+/** Finds the covers of the few titles on screen, in one request. The pictures then load from AniList, and none are kept. */
 export function useRealCovers(shows: MapShow[], page: Page, on: boolean): (id: number) => string | undefined {
-  const [, redraw] = useState(0), need = on ? shows.filter((s) => !seen.has(`${page}${s.id}`)).slice(0, 25) : [], key = need.map((s) => s.id).join();
+  const [round, next] = useState(0), need = on ? shows.filter((s) => !seen.has(`${page}${s.id}`)).slice(0, 25) : [], key = need.map((s) => s.id).join();
   useEffect(() => {
     if (!key || Date.now() < restUntil) return;
     const stop = new AbortController(), wait = setTimeout(async () => {
-      // Manga here use their anime's number, so ask for those by name.
-      const vars = Object.fromEntries(need.map((s, i) => [`v${i}`, page === "anime" ? s.id : s.title])), type = page === "anime" ? "Int" : "String", by = page === "anime" ? "id" : "search";
-      const query = `query (${need.map((_, i) => `$v${i}: ${type}`).join(", ")}) { ${need.map((_, i) => `m${i}: Page(perPage: 1) { media(${by}: $v${i}, type: ${page.toUpperCase()}) { coverImage { large } } }`).join(" ")} }`;
-      const res = await fetch("https://graphql.anilist.co", { method: "POST", signal: stop.signal, headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ query, variables: vars }) }).catch(() => null);
+      const res = await fetch("https://graphql.anilist.co", { method: "POST", signal: stop.signal, headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(question(page, need)) }).catch(() => null);
       if (stop.signal.aborted) return;
-      if (!res?.ok) { restUntil = Date.now() + 60_000; return; }                   // busy or offline: the drawn covers stay
-      const data = (await res.json().catch(() => null) as { data?: Record<string, { media?: { coverImage?: { large?: unknown } | null }[] } | null> } | null)?.data;
-      need.forEach((s, i) => { const url = data?.[`m${i}`]?.media?.[0]?.coverImage?.large; seen.set(`${page}${s.id}`, typeof url === "string" && SAFE.test(url) ? url : ""); });
-      redraw((n) => n + 1);
+      if (!res?.ok) { restUntil = Date.now() + 60_000; setTimeout(() => next((n) => n + 1), 61_000); return; }      // busy or offline: the drawn covers stay, and it tries again in a minute
+      const found = addresses(page, need, (await res.json().catch(() => null) as { data?: unknown } | null)?.data);
+      for (const s of need) seen.set(`${page}${s.id}`, found.get(s.id) ?? "");
+      next((n) => n + 1);
     }, 250);
     return () => { clearTimeout(wait); stop.abort(); };
-  }, [key, page]);
+  }, [key, page, round]);
   return (id) => (on && seen.get(`${page}${id}`)) || undefined;
 }

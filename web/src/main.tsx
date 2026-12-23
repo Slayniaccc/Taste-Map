@@ -55,7 +55,7 @@ function Pages({ first }: { first: Opening }) {
   useLayoutEffect(() => { document.documentElement.dataset.page = page; document.title = PAGES[page].title; setFailed(false); chart(page).then((m) => setLoaded((l) => ({ ...l, [page]: m })), () => setFailed(true)); }, [page]);
   if (!map) return failed ? <p className="wait" role="alert">The chart didn't load. Refresh to try again.</p> : <p className="wait">Loading the {page} chart…</p>;
   const known = new Set(map.shows.map((s) => s.id)), here = (ids: number[]) => ids.filter((x) => known.has(x));
-  return <App key={page} page={page} map={map} focus={focus} note={page === first.page ? first.note : ""} start={parties.current[page].map((p) => ({ ...p, picks: here(p.picks), seen: here(p.seen) }))} elsewhere={parties.current[PAGES[page].other][0]!.picks} onParty={keep} onOpen={open} openShare={openShare} />;
+  return <App key={page} page={page} map={map} focus={focus} note={page === first.page ? first.note : ""} start={parties.current[page].map((p) => ({ ...p, picks: here(p.picks), seen: here(p.seen), not: here(p.not ?? []) }))} elsewhere={parties.current[PAGES[page].other][0]!.picks} onParty={keep} onOpen={open} openShare={openShare} />;
 }
 
 const root = createRoot(document.getElementById("root")!);

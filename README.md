@@ -19,6 +19,7 @@ Add `#manga` to the address for the manga page.
 ## What it does
 
 - Suggests shows from what fans of your favourites also liked, learned from 238,492 people. Shows too new for that, and all manga, are matched by theme. Shows that aren't out yet are never suggested, and a later part such as Boruto only once you have the first series.
+- "Not for me" takes a show away for good, and holds back shows that are closer to it in theme than to any favourite.
 - Finds a route between any two shows, such as Haikyuu!! to Berserk. Each stop is something fans of the one before also like. It's Dijkstra's shortest path over the same links, in `web/src/route.ts`. Manga goes by theme.
 - Import a MyAnimeList export file, an AniList username, or a pasted list of titles. AniList usernames only work on your own copy.
 - "Add a friend" compares tastes and suggests shows for a watch party. A friend code is text that holds someone's favourites; nothing is stored online.
@@ -40,10 +41,12 @@ Tested on 664 people whose ratings weren't used to learn from or to choose setti
 
 About one place in ten goes to a show from 2025 or later that the ratings don't know yet, matched by theme. Those can't score in this test, so the real figure may be higher. The manga page has no ratings behind it and matches by theme alone.
 
+"Not for me" doesn't make the next list measurably better. When people turned down the suggestions they'd rated below their middle score, the next ten scored 1.80 with it and 1.81 without it. Those lists score low because the best matches were already used up. Steering harder, or by the ratings, scored worse, so it's kept gentle.
+
 ## Working on the data
 
 - `web/tools/read-from.json` says which chapter follows each anime season, for 58 series, with its source guides. 29 of the 67 stopping points were in two or more guides.
-- **To update the ratings:** run `web/tools/taste-map-kaggle-notebook.ipynb` on Kaggle, then from `web` run `python3 tools/import-links.py taste-map-links.npz 2025`, which needs numpy. It makes `public/liked.json`, plus two groups of people who were kept out of the learning. Try settings on `tune-ratings.csv`, and use `test-ratings.csv` for the final score only: `npx tsx tools/evaluate.ts test-ratings.csv public/liked.json`.
+- **To update the ratings:** run `web/tools/taste-map-kaggle-notebook.ipynb` on Kaggle, then from `web` run `python3 tools/import-links.py taste-map-links.npz 2025`, which needs numpy. It makes `public/liked.json`, plus two groups of people who were kept out of the learning. Try settings on `tune-ratings.csv`, and use `test-ratings.csv` for the final score only: `npx tsx tools/evaluate.ts test-ratings.csv public/liked.json`. Add `next` to the end to score "Not for me" too.
 - `web/tools/evaluate.ts` scores suggestions on real ratings: from `web`, run `npx tsx tools/evaluate.ts ratings.csv`. The ratings file isn't included. It needs `user_id,anime_id,rating` columns with MyAnimeList IDs.
 - `npm run import` downloads the anime dataset (60 MB) and rebuilds the catalogue. `npm run import 3000` keeps fewer shows. To get a newer week, delete `web/data/anime-offline-database.json` first.
 - `npm run describe you@example.com 500` adds short plot summaries from Wikipedia to 500 shows that have none. Then run `npm run import` and `npm run build`. It has only been tried against stand-in servers.

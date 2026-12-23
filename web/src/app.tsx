@@ -79,8 +79,10 @@ export function App({ page, map, start, note, focus, elsewhere, onParty, onOpen,
   const found = useMemo(() => find(map.shows, q), [q, map]);
   const show = selected === null ? undefined : byId.get(selected);
   const change = (i: number, edit: (p: Person) => Person) => setParty((all) => all.map((p, k) => (k === i ? edit(p) : p)));
-  const toggle = (id: number) => change(active, (p) => (p.picks.includes(id) ? { ...p, picks: p.picks.filter((x) => x !== id) } : p.picks.length < LIMIT ? { ...p, picks: [...p.picks, id], seen: p.seen.filter((x) => x !== id) } : p));
+  const toggle = (id: number) => change(active, (p) => (p.picks.includes(id) ? { ...p, picks: p.picks.filter((x) => x !== id) } : p.picks.length < LIMIT ? { ...p, picks: [...p.picks, id], seen: p.seen.filter((x) => x !== id), not: p.not?.filter((x) => x !== id) } : p));
   const see = (id: number) => change(active, (p) => ({ ...p, seen: p.seen.includes(id) ? p.seen.filter((x) => x !== id) : [...p.seen, id] }));
+  /** Never suggests it again, and holds back shows that are closer to it than to any favourite. */
+  const refuse = (id: number) => change(active, (p) => ({ ...p, not: p.not?.includes(id) ? p.not.filter((x) => x !== id) : [...(p.not ?? []), id] }));
   const go = (id: number) => { setSelected(id); setQuery(""); galaxy.current?.focus(id); };
   /** Opens the route finder with this show as one end, and a favourite as the other. */
   const routeTo = (id: number) => { const start = picks.find((p) => p !== id) ?? null; setEnds(picks.includes(id) ? { from: id, to: null } : { from: start, to: id }); setRouting(true); setTimeout(() => document.getElementById("route")?.scrollIntoView({ block: "start" })); };
@@ -110,7 +112,7 @@ export function App({ page, map, start, note, focus, elsewhere, onParty, onOpen,
   const starters = useMemo(() => { const known = words.starters.flatMap((t) => map.shows.find((s) => s.title === t) ?? []); return known.length > 5 ? known : map.clusters.flatMap((c) => map.shows.find((s) => s.cluster === c.id) ?? []); }, [map, words]);
   /** Favourites from the other page that are here too. */
   const carry = mine ? elsewhere.filter((id) => byId.has(id)) : [];
-  const full = picks.length >= LIMIT, anyone = party.some((p) => p.picks.length > 0), group = party.filter((p) => p.picks.length > 0).length > 1, narrowed = JSON.stringify(filter) !== JSON.stringify(EVERYTHING);
+  const turned = who.not ?? [], full = picks.length >= LIMIT, anyone = party.some((p) => p.picks.length > 0), group = party.filter((p) => p.picks.length > 0).length > 1, narrowed = JSON.stringify(filter) !== JSON.stringify(EVERYTHING);
   const cover = useRealCovers([...(show ? [show] : []), ...recs.flatMap((r) => byId.get(r.id) ?? [])], page, real);
   const themes = (t: string[]) => (t.length ? list.format(t.map((x) => x.toLowerCase())) : "a similar feel");
   const why = (r: Pick) => (group ? r.because.map((b) => `For ${b.who === 0 ? "you" : party[b.who]?.name}, ${b.fans ? `fans of ${byId.get(b.id)!.title} also liked it` : `it's close to ${byId.get(b.id)!.title} (${themes(b.themes.slice(0, 2))})`}.`).join(" ")
@@ -140,6 +142,7 @@ export function App({ page, map, start, note, focus, elsewhere, onParty, onOpen,
           {show.read && <WhereToRead page={page} read={show.read} />}
           <div className="acts"><button type="button" className="add" aria-pressed={picks.includes(show.id)} disabled={!picks.includes(show.id) && full} onClick={() => { if (!picks.includes(show.id)) galaxy.current?.home(); toggle(show.id); }}><Star />{picks.includes(show.id) ? "Remove favourite" : full ? "Ten is the limit" : "Add favourite"}</button>
             {!picks.includes(show.id) && <button type="button" className="cross" aria-pressed={who.seen.includes(show.id)} onClick={() => see(show.id)}>{who.seen.includes(show.id) ? words.unseen : mine ? words.seen : `${who.name} has ${page === "anime" ? "seen" : "read"} it`}</button>}
+            {!picks.includes(show.id) && <button type="button" className="cross" aria-pressed={!!who.not?.includes(show.id)} onClick={() => refuse(show.id)}>{who.not?.includes(show.id) ? "Give it another chance" : mine ? words.notMine : `Not for ${who.name}`}</button>}
             <button type="button" className="cross" onClick={() => routeTo(show.id)}>{picks.includes(show.id) ? "Route from here" : "Route to here"}</button>
             {show.twin && <button type="button" className="cross" onClick={() => onOpen(words.other, show.id)}>{words.cross}</button>}
             {tracked && !following.includes(show.id) && <button type="button" className="cross" onClick={() => shield.track(show.id)}>Track in Spoiler Shield</button>}</div>
@@ -155,6 +158,7 @@ export function App({ page, map, start, note, focus, elsewhere, onParty, onOpen,
         <section><RouteFinder page={page} shows={map.shows} byId={byId} ends={ends} stops={stops} known={who} open={routing} onOpen={(open) => { setRouting(open); if (open && ends.from === null && picks[0]) setEnds({ ...ends, from: picks[0] }); }} onEnds={(e) => { setEnds(e); if (e.from === null && e.to === null) galaxy.current?.home(); }} onGo={go} /></section>
         {scoringFailed && anyone && <p role="alert" className="note">Suggestions didn't load. Refresh to try again.</p>}
         {anyone && !scoringFailed && <section className="next"><h2>{words.next}</h2>{group && <p>For {list.format(names)}. Nobody has {page === "anime" ? "seen" : "read"} these.</p>}
+          {turned.length > 0 && <p className="turned">Keeping away from {list.format([...turned.slice(-2).reverse().map((id) => byId.get(id)!.title), ...(turned.length > 2 ? [`${turned.length - 2} more`] : [])])}. <button type="button" className="inline" onClick={() => change(active, (p) => ({ ...p, not: [] }))}>Forget {turned.length > 1 ? "those" : "that"}</button></p>}
           <Tune page={page} filter={filter} surprise={surprise} covers={real} onFilter={setFilter} onSurprise={setSurprise} onCovers={(on) => { flag("taste-map-covers", on); setReal(on); }} />
           {recs.length === 0 && narrowed && <p className="none">Nothing fits those choices. <button type="button" className="inline" onClick={() => setFilter(EVERYTHING)}>Clear them</button></p>}
           <ol>{recs.map((r) => { const s = byId.get(r.id)!; return <li key={r.id}>
@@ -162,12 +166,12 @@ export function App({ page, map, start, note, focus, elsewhere, onParty, onOpen,
             <button type="button" className="title" onClick={() => go(r.id)}>{s.title}</button>
             {s.text && <p className="about">{s.text}</p>}
             <p className="why">{why(r)}</p>
-            <button type="button" className="quiet" aria-label={`${words.pastSeen}: ${s.title}`} onClick={() => see(r.id)}>{words.pastSeen}</button></li>; })}</ol></section>}
+            <div className="said"><button type="button" className="quiet" aria-label={`${words.pastSeen}: ${s.title}`} onClick={() => see(r.id)}>{words.pastSeen}</button><button type="button" className="quiet" aria-label={`${mine ? words.notMine : `Not for ${who.name}`}: ${s.title}`} onClick={() => refuse(r.id)}>{mine ? words.notMine : `Not for ${who.name}`}</button></div></li>; })}</ol></section>}
         <Company page={page} words={words} party={party} together={together} colours={colours} shows={byId} onGo={go} openShare={openShare}
           onAdd={(p, pickNow) => { setParty((all) => [...all, p].slice(0, MOST_FRIENDS + 1)); if (pickNow) { const i = party.length; setTimeout(() => pickFor(i)); } }}
           onRemove={(i) => { setParty((all) => all.filter((_, k) => k !== i)); setActive(0); }} />
         <section><BringList page={page} words={words} shows={map.shows} loadIds={loadIds} onList={bring} />
-          {party[0]!.seen.length > 0 && <p className="hint">{party[0]!.seen.length.toLocaleString("en-GB")} marked as {page === "anime" ? "seen" : "read"}. <button type="button" className="inline" onClick={() => change(0, (p) => you(p.picks))}>Clear them</button></p>}</section>
+          {party[0]!.seen.length > 0 && <p className="hint">{party[0]!.seen.length.toLocaleString("en-GB")} marked as {page === "anime" ? "seen" : "read"}. <button type="button" className="inline" onClick={() => change(0, (p) => you(p.picks, [], p.not))}>Clear them</button></p>}</section>
         {party[0]!.picks.length > 0 && !SOLO && <section><button type="button" className="share" onClick={() => void makeLink()}>Create share link</button><p role="status" className="link">{/^http/.test(share) ? <a href={share}>{share}</a> : share}</p></section>}
         {map.credit && <p className="credit">{map.shows.length.toLocaleString("en-GB")} {page === "anime" ? "anime" : "manga, manhwa and manhua. Most themes and all anime details come"} from <a href={map.credit.url}>{map.credit.name}</a>, {map.credit.licence}, begun by manami-project. {page === "anime" ? "One entry per series. Search finds sequels and films too." : "Creators, start years and descriptions were written for this page from general knowledge, so expect the odd mistake."} Drawn covers are made from each title's themes.{fans && <> "Fans also liked" comes from the ratings of {fans.people.toLocaleString("en-GB")} {fans.who ?? "MyAnimeList users"}, up to {fans.until}{fans.from && <>, in the <a href={fans.from.url} target="_blank" rel="noreferrer">{fans.from.name}</a> (<a href={fans.from.licenceUrl} target="_blank" rel="noreferrer">{fans.from.licence}</a>)</>}.</>}</p>}
       </main>

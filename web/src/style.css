@@ -93,3 +93,5 @@ select, textarea, .panel input:not([type="file"]) { display: block; width: 100%;
 .stops li { position: relative; padding: 0 0 18px 34px; } .stops li:last-child { padding-bottom: 4px; } .stops li:not(:last-child)::before { content: ""; position: absolute; left: 10px; top: 14px; bottom: -8px; width: 3px; background: var(--navy); }
 .stops svg { position: absolute; left: 0; top: 2px; width: 23px; height: 23px; fill: var(--gold); stroke: var(--navy); stroke-width: 1.6; paint-order: stroke; }
 .stops .title { padding: 0; border: 0; background: none; text-align: left; font: 400 19px/1.3 var(--title); } .stops .title:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; } .stops small { margin-left: 10px; color: var(--soft); font-size: 14px; white-space: nowrap; } .stops p { margin-top: 2px; color: var(--soft); font-size: 15px; }
+
+.said { display: flex; flex-wrap: wrap; gap: 0 20px; } .next .turned { margin-top: 8px; }

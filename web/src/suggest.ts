@@ -1,7 +1,7 @@
 import { shareFirmTheme, sharedThemes, similarity, similarToPicks, type Show, type Vector } from "./taste";
 
-/** One person's ten favourites, and everything else they've already seen or read. */
-export type Person = { name: string; picks: number[]; seen: number[] };
+/** One person's ten favourites, everything else they've already seen or read, and what they've said isn't for them. */
+export type Person = { name: string; picks: number[]; seen: number[]; not?: number[] };
 export type Filter = { length: "any" | "film" | "short" | "mid"; finished: boolean; since: number; kind: "any" | "manga" | "webtoon"; noAnime: boolean };
 export const EVERYTHING: Filter = { length: "any", finished: false, since: 0, kind: "any", noAnime: false };
 export type Pick = { id: number; score: number; because: { who: number; id: number; themes: string[]; fans?: true }[] };
@@ -54,15 +54,28 @@ export function suggest(ready: Ready, people: Person[], filter: Filter = EVERYTH
 /** A later part such as Boruto is nowhere to start, so it only goes to a group where everyone has the first series among their favourites or seen. */
 const inOrder = ({ prequelId: first }: Show, group: Person[]) => first === null || group.every((p) => p.picks.includes(first) || p.seen.includes(first));
 
+/** Nothing that anyone has seen or turned down is suggested again. */
+const done = (people: Person[]) => new Set(people.flatMap((p) => [...p.picks, ...p.seen, ...(p.not ?? [])]));
+
+/**
+ * A show that's closer in theme to something this person turned down than to any favourite drops by the difference.
+ * Steering harder than this, or steering by the ratings, made the suggestions worse for real people: see tools/evaluate.ts.
+ */
+function held(id: number, { picks, not }: Person, vectors: Map<number, Vector>): number {
+  if (!not?.length) return 1;
+  const v = vectors.get(id)!, nearest = (ids: number[]) => Math.max(0, ...ids.map((n) => similarity(v, vectors.get(n) ?? new Map())));
+  return 1 - Math.max(0, nearest(not) - nearest(picks));
+}
+
 /** What fans of these favourites also liked. For a group, the least keen person counts most. */
 function byFans({ shows, facts, byId, vectors }: Ready, links: Links, people: Person[], filter: Filter, surprise: number, limit: number): Pick[] {
-  const group = people.filter((p) => p.picks.length > 0), seen = new Set(people.flatMap((p) => [...p.picks, ...p.seen]));
+  const group = people.filter((p) => p.picks.length > 0), seen = done(people);
   const each = group.map((p) => { const sum = new Map<number, { w: number; from: number; best: number }>(); for (const id of p.picks) for (const [to, w] of links.get(id)?.also ?? []) { const r = sum.get(to) ?? { w: 0, from: id, best: 0 }; r.w += w; if (w > r.best) { r.best = w; r.from = id; } sum.set(to, r); } return sum; });
   const wanted = new Set(each.flatMap((m) => [...m.keys()])), pool = shows.filter((s) => wanted.has(s.id) && !seen.has(s.id) && passes(facts.get(s.id)!, filter) && inOrder(s, group));
   const top = each.map((m) => Math.max(1e-9, ...pool.map((s) => m.get(s.id)?.w ?? 0))), near = pool.map((s) => group.map((p) => similarToPicks(s.id, p.picks, vectors))), most = group.map((_, p) => Math.max(1e-9, ...near.map((n) => n[p]?.score ?? 0)));
   return pool.map((s, i) => {
     // Someone whose favourites have no link to this show falls back to its themes, at half strength.
-    const v = group.map((_, p) => Math.max((each[p]!.get(s.id)?.w ?? 0) / top[p]!, (0.5 * (near[i]![p]?.score ?? 0)) / most[p]!)), low = Math.min(...v), mean = v.reduce((a, b) => a + b, 0) / v.length;
+    const v = group.map((who, p) => Math.max((each[p]!.get(s.id)?.w ?? 0) / top[p]!, (0.5 * (near[i]![p]?.score ?? 0)) / most[p]!) * held(s.id, who, vectors)), low = Math.min(...v), mean = v.reduce((a, b) => a + b, 0) / v.length;
     const rated = facts.get(s.id)!.rated, good = rated ? Math.min(1, Math.max(0, (rated - 5.5) / 3)) : 0.5;
     return { s, i, score: (0.65 * low + 0.35 * mean) * (0.6 + 0.4 * good) * (links.get(s.id)?.fans ?? 25) ** (-0.3 * surprise) };
   }).sort((a, b) => b.score - a.score).slice(0, limit).map(({ s, i, score }) => ({ id: s.id, score,
@@ -73,7 +86,7 @@ function byFans({ shows, facts, byId, vectors }: Ready, links: Links, people: Pe
 export function byTheme({ shows, facts, byId, vectors }: Ready, people: Person[], filter: Filter = EVERYTHING, surprise = 0, limit = 10, { liked, known: reach } = WEIGHTS): Pick[] {
   const group = people.filter((p) => p.picks.length > 0);
   if (group.length === 0) return [];
-  const seen_ = new Set(people.flatMap((p) => [...p.picks, ...p.seen]));          // skip anything anyone has seen
+  const seen_ = done(people);
   const rows = shows.flatMap((s, i) => {
     if (seen_.has(s.id) || !passes(facts.get(s.id)!, filter) || !inOrder(s, group)) return [];
     const each = group.map((p) => similarToPicks(s.id, p.picks, vectors));
@@ -84,7 +97,7 @@ export function byTheme({ shows, facts, byId, vectors }: Ready, people: Person[]
   const most = group.map((_, p) => Math.max(...rows.map((r) => r.each[p]!.score), 1e-9)), closest = group.map((_, p) => Math.max(...rows.map((r) => r.nearest[p]!), 1e-9));
   const scored = rows.map(({ s, i, each, nearest }) => {
     const near = each.map((a, p) => a.score / most[p]!), far = nearest.map((n, p) => 1 - n / closest[p]!);
-    const each_ = near.map((n, p) => (1 - surprise) * n + surprise * far[p]!), low = Math.min(...each_), mean = each_.reduce((a, b) => a + b, 0) / each_.length;
+    const each_ = near.map((n, p) => ((1 - surprise) * n + surprise * far[p]!) * held(s.id, group[p]!, vectors)), low = Math.min(...each_), mean = each_.reduce((a, b) => a + b, 0) / each_.length;
     // Shows are in order of fame. Break near-ties towards ones people can find, and lean on that more when leaving their usual taste.
     const fame = 1 - (reach + 0.3 * surprise) * Math.min(1, Math.log1p(i) / Math.log(3000)) - 0.15 * Math.max(0, i / shows.length - 0.4);
     // Audience rating, from about 5.5 to 8.5 out of 10. Unrated ones sit in the middle.

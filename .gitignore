@@ -11,9 +11,10 @@ shots/
 __pycache__/
 .DS_Store
 
-# Private settings
-.env
-.env.local
+# Private settings. web/.env.static only holds build switches.
+.env*
+!web/.env.static
+.vercel
 
 # Downloaded data. The 60 MB anime file is fetched again by npm run import.
 anime-offline-database.json

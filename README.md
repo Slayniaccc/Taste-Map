@@ -2,7 +2,7 @@
 
 A star chart of 6,970 anime and 2,396 manga. Pick a few you love and it joins them into a constellation, then suggests what to try next and says why.
 
-Try it at https://slayniaccc.github.io/Taste-Map/. That copy has no share links.
+Try it at https://taste-map-five.vercel.app. That copy has no share links.
 
 ![Taste Map](screenshots/taste-map.png)
 
@@ -50,6 +50,7 @@ About one place in ten goes to a show from 2025 or later that the ratings don't 
 - `npm run import:manga` rebuilds the manga list. Run it after `npm run import`. It takes every anime tagged as based on a comic, adds creators, start years and wording from `web/tools/manga-facts.json`, then adds 184 comics from `web/tools/manga-extra.json`.
 - `npm run build:static` makes `web/dist-static`, a copy with no server or share links. Put it on any static host. `_headers` holds the security headers for Netlify or Cloudflare Pages; other hosts need them set by hand.
 - Each push to `main` builds that copy and publishes it to GitHub Pages, through `.github/workflows/pages.yml`. In the repository's Pages settings, the source must be GitHub Actions.
+- Vercel also builds that copy on each push to `main`, as set in `web/vercel.json`, and sends the same security headers as `_headers`. The Vercel project's Root Directory must be `web`, or Vercel turns the files in `api/` into broken functions.
 - For browser tests: `npm run build:test`, `npm start`, then `python3 web/browser.py` in another terminal. Restart `npm start` between runs, because the tests use up the limit on new share links.
 
 ## Known gaps

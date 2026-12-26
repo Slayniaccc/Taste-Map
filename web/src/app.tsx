@@ -10,7 +10,7 @@ import { plain, type Ids, type Matched } from "./lists";
 import type { BaseMap } from "./map";
 import { BringList, Company, Tune, Watching, WhereToRead } from "./panels";
 import { RouteFinder, type Ends } from "./route-panel";
-import type { Answer, Question } from "./score.worker";
+import type { Answer, Likely, Question, Taps } from "./score.worker";
 import { useShield } from "./shield";
 import { Star } from "./star";
 import { EVERYTHING, type Filter, type Person, type Pick, type Together, type LinkFile } from "./suggest";
@@ -33,7 +33,7 @@ export function App({ page, map, start, note, focus, elsewhere, onParty, onOpen,
   const byId = useMemo(() => new Map(map.shows.map((s) => [s.id, s])), [map]);
   const [party, setParty] = useState<Party>(start);
   const [active, setActive] = useState(0);                         // who the search and the buttons are picking for
-  const [answer, setAnswer] = useState<Answer>({ recs: [], together: [], route: null, rated: false });
+  const [answer, setAnswer] = useState<Answer>({ recs: [], together: [], route: null, rated: false }), [likely, setLikely] = useState<number[]>([]);
   const [selected, setSelected] = useState<number | null>(focus);
   const [ready, setReady] = useState(false);
   const [query, setQuery] = useState("");
@@ -53,7 +53,7 @@ export function App({ page, map, start, note, focus, elsewhere, onParty, onOpen,
     let gone = false;
     createGalaxy(host.current!, map, setSelected, words.look).then((g) => { if (gone) g.destroy(); else { galaxy.current = g; if (import.meta.env.DEV || import.meta.env.MODE === "test") (window as unknown as { galaxy: Galaxy }).galaxy = g; if (focus !== null) g.focus(focus); setReady(true); host.current!.dataset.ready = "true"; } }, () => setMapError(true));
     const w = new Worker(new URL("./score.worker.ts", import.meta.url), { type: "module" });
-    w.onmessage = (e: MessageEvent<Answer>) => setAnswer(e.data);
+    w.onmessage = (e: MessageEvent<Answer | Likely>) => ("likely" in e.data ? setLikely(e.data.likely) : setAnswer(e.data));
     w.onerror = w.onmessageerror = () => setScoringFailed(true);
     w.postMessage({ map, people: [], filter: EVERYTHING, surprise: 0 } satisfies Question);
     worker.current = w;
@@ -113,7 +113,11 @@ export function App({ page, map, start, note, focus, elsewhere, onParty, onOpen,
   /** Favourites from the other page that are here too. */
   const carry = mine ? elsewhere.filter((id) => byId.has(id)) : [];
   const turned = who.not ?? [], full = picks.length >= LIMIT, anyone = party.some((p) => p.picks.length > 0), group = party.filter((p) => p.picks.length > 0).length > 1, narrowed = JSON.stringify(filter) !== JSON.stringify(EVERYTHING);
-  const cover = useRealCovers([...(show ? [show] : []), ...recs.flatMap((r) => byId.get(r.id) ?? [])], page, real, rated || page === "manga");
+  const chips = picks.length === 0 ? starters : picks.length < 3 ? starters.filter((s) => !picks.includes(s.id)).slice(0, 8) : [];
+  // What the next tap could bring: the titles in the search, and the lists that adding the open one, or a chip, would lead to. Manga is looked up by name, which is slower, so only its search counts.
+  const taps = full ? "" : show ? (picks.includes(show.id) ? "" : `${show.id}`) : chips.map((s) => s.id).join();
+  useEffect(() => { if (real && rated) worker.current?.postMessage({ next: taps ? taps.split(",").map(Number) : [], who: active } satisfies Taps); }, [taps, recs, real, rated, active]);
+  const cover = useRealCovers(page, { on: real, settled: rated || page === "manga", shown: [...(show ? [show] : []), ...recs.flatMap((r) => byId.get(r.id) ?? [])], soon: [...(q.length > 1 ? found.map((f) => f.s) : []), ...likely.flatMap((id) => byId.get(id) ?? [])] });
   const themes = (t: string[]) => (t.length ? list.format(t.map((x) => x.toLowerCase())) : "a similar feel");
   const why = (r: Pick) => (group ? r.because.map((b) => `For ${b.who === 0 ? "you" : party[b.who]?.name}, ${b.fans ? `fans of ${byId.get(b.id)!.title} also liked it` : `it's close to ${byId.get(b.id)!.title} (${themes(b.themes.slice(0, 2))})`}.`).join(" ")
     : `Because ${r.because[0]!.who === 0 ? "you like" : `${party[r.because[0]!.who]?.name} likes`} ${byId.get(r.because[0]!.id)!.title}: ${r.because[0]!.fans ? `its fans also liked this${r.because[0]!.themes.length ? `, and both have ${themes(r.because[0]!.themes)}` : ""}` : `both have ${themes(r.because[0]!.themes)}`}.`);
@@ -157,10 +161,10 @@ export function App({ page, map, start, note, focus, elsewhere, onParty, onOpen,
         {watching.length > 0 && <Watching shows={watching} onStep={shield.watched} onGo={go} />}
         {picks.length === 0 && <section><h2>{mine ? words.start : `${who.name}'s ${words.theirs}`}</h2><p>{mine ? "Tap a few you love, or search for others. They'll join up on the chart." : `Tap a few ${who.name} loves, or search for others.`}</p>
           {carry.length > 0 && <button type="button" className="carry" onClick={() => change(0, (p) => ({ ...p, picks: carry.slice(0, LIMIT) }))}>Use my {words.other} favourites</button>}
-          <ul className="stars">{starters.map((s) => <li key={s.id}><button type="button" onClick={() => { toggle(s.id); setSelected(null); }}><Star />{s.title}</button></li>)}</ul></section>}
+          <ul className="stars">{chips.map((s) => <li key={s.id}><button type="button" onClick={() => { toggle(s.id); setSelected(null); }}><Star />{s.title}</button></li>)}</ul></section>}
         {picks.length > 0 && <section style={{ ["--who" as string]: colours[active] }}><h2>{mine ? words.yours : `${who.name}'s ${words.theirs}`}</h2><p>Mostly {list.format(mostly)}{who.seen.length > 0 && `. ${who.seen.length.toLocaleString("en-GB")} more ${page === "anime" ? "seen" : "read"}`}</p>
           <ul className="stars">{picks.map((id) => <li key={id}><button type="button" className="own" onClick={() => go(id)}><Star />{byId.get(id)!.title}</button></li>)}</ul>
-          {picks.length < 3 && <><p className="more">Add a couple more and the suggestions get better.</p><ul className="stars">{starters.filter((s) => !picks.includes(s.id)).slice(0, 8).map((s) => <li key={s.id}><button type="button" onClick={() => { toggle(s.id); setSelected(null); }}><Star />{s.title}</button></li>)}</ul></>}</section>}
+          {picks.length < 3 && <><p className="more">Add a couple more and the suggestions get better.</p><ul className="stars">{chips.map((s) => <li key={s.id}><button type="button" onClick={() => { toggle(s.id); setSelected(null); }}><Star />{s.title}</button></li>)}</ul></>}</section>}
         <section><RouteFinder page={page} shows={map.shows} byId={byId} ends={ends} stops={stops} known={who} open={routing} onOpen={(open) => { setRouting(open); if (open && ends.from === null && picks[0]) setEnds({ ...ends, from: picks[0] }); }} onEnds={(e) => { setEnds(e); if (e.from === null && e.to === null) galaxy.current?.home(); }} onGo={go} />
           {picks.length > 0 && <TasteCard page={page} map={map} picks={picks} look={words.look} facts={card} open={carding} onOpen={setCarding} />}</section>
         {scoringFailed && anyone && <p role="alert" className="note">Suggestions didn't load. Refresh to try again.</p>}

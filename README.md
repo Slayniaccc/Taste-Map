@@ -27,7 +27,7 @@ Add `#manga` to the address for the manga page.
 - "Add a friend" compares tastes and suggests shows for a watch party. A friend code is text that holds someone's favourites; nothing is stored online.
 - Filters, a surprise slider, and which chapter to read after the anime.
 - Each theme match names a firm theme, one that at least two of the dataset's tags agree on, that fewer than a fifth of titles have. A weak match isn't shown.
-- Shows each title's real cover, from AniList. It asks only for the titles on screen and keeps none of the pictures. A cover drawn from the title's themes fills in while one loads, where AniList has none, or everywhere if you switch "Real covers" off.
+- Shows each title's real cover, from AniList. It asks about the titles on screen and the ones a tap could bring next, so most covers are found before you need them. Your browser remembers where each one is for a month, and the app keeps none of the pictures. A cover drawn from the title's themes shows when a real one takes over half a second, where AniList has none, or everywhere if you switch "Real covers" off.
 
 ## How good are the suggestions?
 
@@ -68,7 +68,7 @@ About one place in ten goes to a show from 2025 or later that the ratings don't 
 - Series whose parts start with different words are joined by hand, by AniList ID, in `web/tools/import-anime.ts`. Only the 1,000 best-known titles were checked, so less-known series can still be split.
 - The drawn covers were checked by hand for the 100 best-known titles on each page only.
 - Manga covers are looked up by title, so one shows only when AniList has that exact name.
-- AniList allows 30 requests a minute for now, down from 90. Past that, the drawn covers show for a minute.
+- AniList allows 30 requests a minute for now, down from 90. Past that, the drawn covers show for a minute. Guesses about what comes next stop at 12 requests a minute, to leave room for what's on screen.
 - GitHub Pages doesn't let a site set its own headers, so the copy there runs without the security headers in `_headers`.
 
 ## Data and credit

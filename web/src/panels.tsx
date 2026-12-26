@@ -98,7 +98,7 @@ export function Tune({ page, filter, surprise, covers, onFilter, onSurprise, onC
       </div>
       {page === "anime" ? <label className="tick"><input type="checkbox" checked={filter.finished} onChange={(e) => onFilter({ ...filter, finished: e.target.checked })} />Finished, with no more on the way</label>
         : <label className="tick"><input type="checkbox" checked={filter.noAnime} onChange={(e) => onFilter({ ...filter, noAnime: e.target.checked })} />No anime on the other page</label>}
-      <label className="tick"><input type="checkbox" checked={covers} onChange={(e) => onCovers(e.target.checked)} /><span>Real covers<small>From AniList, which is asked for the titles on screen.</small></span></label>
+      <label className="tick"><input type="checkbox" checked={covers} onChange={(e) => onCovers(e.target.checked)} /><span>Real covers<small>From AniList, which is asked about the titles on screen and ones that may come next.</small></span></label>
     </div>);
 }
 

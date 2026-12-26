@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import type { Page } from "./code";
 import { read, write } from "./keep";
 import { plain } from "./lists";
@@ -158,14 +158,15 @@ function forget(url: string) {
   write(KEPT, toKeep(places())); tell();
 }
 
-const asking = new Set<string>(), listening = new Set<() => void>();
-let round = 0, restUntil = 0, moved = 0;
+const asking = new Set<string>(), listening = new Set<() => void>(), MOST = { anime: 50, manga: 25 };
+let round = 0, restUntil = 0, moved = 0, asked: number[] = [];
 const listen = (l: () => void) => { listening.add(l); return () => { listening.delete(l); }; }, tell = () => { round++; for (const l of listening) l(); };
 
 /** Asks AniList where these covers are. If the list changes meanwhile, the answer still counts: it's nearly here, and those titles often come back. */
 async function ask(page: Page, shows: MapShow[]) {
   const keys = shows.map((s) => `${page}${s.id}`);
   for (const k of keys) asking.add(k);
+  asked = [...asked.filter((t) => Date.now() - t < 60_000), Date.now()];
   const res = await fetch("https://graphql.anilist.co", { method: "POST", signal: AbortSignal.timeout(15_000), headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(question(page, shows)) }).catch(() => null);
   const found = res?.ok ? addresses(page, shows, (await res.json().catch(() => null) as { data?: unknown } | null)?.data) : null;
   for (const k of keys) asking.delete(k);
@@ -175,18 +176,21 @@ async function ask(page: Page, shows: MapShow[]) {
 }
 
 /**
- * Finds the covers of the few titles on screen, in one question. The pictures then load from AniList. This browser keeps their addresses, never the pictures.
+ * Finds the covers of the titles `shown` on screen, and of those that may come `soon`, in one question. The pictures load from AniList once they're on screen. This browser keeps their addresses, never the pictures.
  * It asks straight away, unless the list is still changing: `settled` is false until the ratings have loaded, because the first list gives way to a better one then.
  */
-export function useRealCovers(shows: MapShow[], page: Page, on: boolean, settled: boolean): (id: number) => string | undefined {
-  const now = useSyncExternalStore(listen, () => round), need = on ? shows.filter((s) => !places().has(`${page}${s.id}`) && !asking.has(`${page}${s.id}`)).slice(0, 25) : [], key = need.map((s) => s.id).join();
+export function useRealCovers(page: Page, { on, settled, shown, soon }: { on: boolean; settled: boolean; shown: MapShow[]; soon: MapShow[] }): (id: number) => string | undefined {
+  useSyncExternalStore(listen, () => round);
+  const lacking = (s: MapShow) => on && !places().has(`${page}${s.id}`) && !asking.has(`${page}${s.id}`), first = shown.filter(lacking), need = [...new Set([...first, ...soon.filter(lacking)])].slice(0, MOST[page]);
+  const latest = useRef(need), urgent = first.length > 0, key = (urgent ? first : need).map((s) => s.id).join(), resting = Date.now() < restUntil;
+  useEffect(() => { latest.current = need; });
   useEffect(() => {
-    if (!key || Date.now() < restUntil) return;
+    if (!key || resting || (!urgent && asked.filter((t) => Date.now() - t < 60_000).length > 11)) return;       // AniList allows 30 questions a minute, so guesses leave room for what's on screen
     const calm = settled && Date.now() - moved > 1000;
-    if (settled) moved = Date.now();
-    const wait = setTimeout(() => void ask(page, need), calm ? 0 : 250);
+    if (settled && urgent) moved = Date.now();
+    const wait = setTimeout(() => { if (latest.current.length) void ask(page, latest.current); }, !urgent ? 500 : calm ? 0 : 250);
     return () => clearTimeout(wait);
-  }, [key, page, now, settled]);
+  }, [key, urgent, page, resting, settled]);
   useEffect(() => {
     if (!on) return;
     const acts = ["pointerdown", "keydown"] as const;

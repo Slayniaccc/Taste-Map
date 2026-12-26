@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Page } from "./code";
 import { read, write } from "./keep";
 import { plain } from "./lists";
@@ -90,23 +90,27 @@ export function pictureFor(s: Pick<MapShow, "id" | "genres" | "tags" | "firm">, 
   return FOR.get(all.find((t) => TELLING.has(t)) ?? all.find((t) => !COMMON.has(t)) ?? all[0] ?? "") ?? "burst";
 }
 
-export function Cover({ show, page, real, hidden }: { show: MapShow; page: Page; real?: string; hidden: string[] }) {
+/** `real` is the address of the real cover, or null while it's being looked up. */
+export function Cover({ show, page, real, hidden }: { show: MapShow; page: Page; real?: string | null; hidden: string[] }) {
+  const [whole, setWhole] = useState("");
   const papers = PAPERS[page], [paper, shape, ink] = papers[Math.floor(mix(show.id, 1) * papers.length)]!, [solid, detail] = PICTURES[pictureFor(show, hidden)]!;
   const behind = Math.floor(mix(show.id, 2) * 5), size = 0.92 + mix(show.id, 3) * 0.3, tilt = Math.round((mix(show.id, 4) - 0.5) * 26), x = 40 + (mix(show.id, 5) - 0.5) * 12, y = 58 + (mix(show.id, 6) - 0.5) * 18;
   return (
-    <div className="cover"><svg viewBox="0 0 80 114" aria-hidden="true" focusable="false">
+    <div className="cover" data-real={real === undefined ? undefined : real && real === whole ? "here" : "coming"}><svg viewBox="0 0 80 114" aria-hidden="true" focusable="false">
       <rect width="80" height="114" fill={paper} />
-      {behind === 0 && <circle cx={x} cy={y} r="31" fill={shape} />}
-      {behind === 1 && <path d="M0 72 80 34V114H0Z" fill={shape} />}
-      {behind === 2 && Array.from({ length: 12 }, (_, i) => { const a = (i * Math.PI) / 6, b = a + 0.26; return <path key={i} d={`M${x} ${y}L${x + 140 * Math.cos(a)} ${y + 140 * Math.sin(a)}L${x + 140 * Math.cos(b)} ${y + 140 * Math.sin(b)}Z`} fill={shape} />; })}
-      {behind === 3 && [0, 1, 2, 3, 4].map((i) => <rect key={i} y={64 + i * 11} width="80" height={3 + i * 1.6} fill={shape} />)}
-      {behind === 4 && <path d={`M12 114V${y - 8}a28 28 0 0 1 56 0V114Z`} fill={shape} />}
-      <g transform={`translate(${x} ${y}) rotate(${tilt}) scale(${size}) translate(-24 -24)`}>
-        <path d={solid} fill={ink} />
-        {detail && <path d={detail} fill={/Z/.test(detail) ? paper : "none"} stroke={paper} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />}
+      <g className="art">
+        {behind === 0 && <circle cx={x} cy={y} r="31" fill={shape} />}
+        {behind === 1 && <path d="M0 72 80 34V114H0Z" fill={shape} />}
+        {behind === 2 && Array.from({ length: 12 }, (_, i) => { const a = (i * Math.PI) / 6, b = a + 0.26; return <path key={i} d={`M${x} ${y}L${x + 140 * Math.cos(a)} ${y + 140 * Math.sin(a)}L${x + 140 * Math.cos(b)} ${y + 140 * Math.sin(b)}Z`} fill={shape} />; })}
+        {behind === 3 && [0, 1, 2, 3, 4].map((i) => <rect key={i} y={64 + i * 11} width="80" height={3 + i * 1.6} fill={shape} />)}
+        {behind === 4 && <path d={`M12 114V${y - 8}a28 28 0 0 1 56 0V114Z`} fill={shape} />}
+        <g transform={`translate(${x} ${y}) rotate(${tilt}) scale(${size}) translate(-24 -24)`}>
+          <path d={solid} fill={ink} />
+          {detail && <path d={detail} fill={/Z/.test(detail) ? paper : "none"} stroke={paper} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />}
+        </g>
       </g>
       <rect x="3" y="3" width="74" height="108" fill="none" stroke={ink} strokeWidth="1.6" />
-    </svg>{real && <img src={real} alt="" referrerPolicy="no-referrer" onError={() => forget(real)} />}</div>);
+    </svg>{real && <img src={real} alt="" referrerPolicy="no-referrer" onLoad={() => setWhole(real)} onError={() => forget(real)} />}</div>);
 }
 
 /** Pictures are only ever loaded from here, whatever AniList sends back. Its stand-in for a missing cover doesn't count as one. */
@@ -179,7 +183,7 @@ async function ask(page: Page, shows: MapShow[]) {
  * Finds the covers of the titles `shown` on screen, and of those that may come `soon`, in one question. The pictures load from AniList once they're on screen. This browser keeps their addresses, never the pictures.
  * It asks straight away, unless the list is still changing: `settled` is false until the ratings have loaded, because the first list gives way to a better one then.
  */
-export function useRealCovers(page: Page, { on, settled, shown, soon }: { on: boolean; settled: boolean; shown: MapShow[]; soon: MapShow[] }): (id: number) => string | undefined {
+export function useRealCovers(page: Page, { on, settled, shown, soon }: { on: boolean; settled: boolean; shown: MapShow[]; soon: MapShow[] }): (id: number) => string | null | undefined {
   useSyncExternalStore(listen, () => round);
   const lacking = (s: MapShow) => on && !places().has(`${page}${s.id}`) && !asking.has(`${page}${s.id}`), first = shown.filter(lacking), need = [...new Set([...first, ...soon.filter(lacking)])].slice(0, MOST[page]);
   const latest = useRef(need), urgent = first.length > 0, key = (urgent ? first : need).map((s) => s.id).join(), resting = Date.now() < restUntil;
@@ -197,5 +201,5 @@ export function useRealCovers(page: Page, { on, settled, shown, soon }: { on: bo
     connect(); for (const a of acts) addEventListener(a, connect, { passive: true });
     return () => { for (const a of acts) removeEventListener(a, connect); };
   }, [on]);
-  return (id) => (on && places().get(`${page}${id}`)?.at) || undefined;
+  return (id) => { const place = places().get(`${page}${id}`); return !on || (!place && resting) ? undefined : place ? place.at || undefined : null; };
 }

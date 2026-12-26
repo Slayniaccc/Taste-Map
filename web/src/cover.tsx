@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import type { Page } from "./code";
+import { read, write } from "./keep";
 import { plain } from "./lists";
 import type { MapShow } from "./map";
 
@@ -90,7 +91,6 @@ export function pictureFor(s: Pick<MapShow, "id" | "genres" | "tags" | "firm">, 
 }
 
 export function Cover({ show, page, real, hidden }: { show: MapShow; page: Page; real?: string; hidden: string[] }) {
-  const [broken, setBroken] = useState("");
   const papers = PAPERS[page], [paper, shape, ink] = papers[Math.floor(mix(show.id, 1) * papers.length)]!, [solid, detail] = PICTURES[pictureFor(show, hidden)]!;
   const behind = Math.floor(mix(show.id, 2) * 5), size = 0.92 + mix(show.id, 3) * 0.3, tilt = Math.round((mix(show.id, 4) - 0.5) * 26), x = 40 + (mix(show.id, 5) - 0.5) * 12, y = 58 + (mix(show.id, 6) - 0.5) * 18;
   return (
@@ -106,11 +106,11 @@ export function Cover({ show, page, real, hidden }: { show: MapShow; page: Page;
         {detail && <path d={detail} fill={/Z/.test(detail) ? paper : "none"} stroke={paper} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />}
       </g>
       <rect x="3" y="3" width="74" height="108" fill="none" stroke={ink} strokeWidth="1.6" />
-    </svg>{real && real !== broken && <img src={real} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(real)} />}</div>);
+    </svg>{real && <img src={real} alt="" referrerPolicy="no-referrer" onError={() => forget(real)} />}</div>);
 }
 
 /** Pictures are only ever loaded from here, whatever AniList sends back. Its stand-in for a missing cover doesn't count as one. */
-const SAFE = /^https:\/\/s4\.anilist\.co\/file\/[\w./-]+$/, BLANK = /\/default\.\w+$/;
+const SAFE = /^https:\/\/s4\.anilist\.co\/file\/[\w./-]+$/, BLANK = /\/default\.\w+$/, usable = (url: unknown): url is string => typeof url === "string" && SAFE.test(url) && !BLANK.test(url);
 type Found = { id?: unknown; title?: { romaji?: unknown; english?: unknown } | null; synonyms?: unknown; coverImage?: { large?: unknown } | null } | null;
 
 /** One question for every title on screen. Anime here have AniList's own numbers. Manga use their anime's number, so those are looked up by name. */
@@ -118,34 +118,80 @@ export function question(page: Page, shows: MapShow[]): { query: string; variabl
   if (page === "anime") return { query: "query ($ids: [Int]) { Page(perPage: 50) { media(id_in: $ids, type: ANIME) { id coverImage { large } } } }", variables: { ids: shows.map((s) => s.id) } };
   return { query: `query (${shows.map((_, i) => `$v${i}: String`).join(", ")}) { ${shows.map((_, i) => `m${i}: Page(perPage: 5) { media(search: $v${i}, type: MANGA, format_not: NOVEL, sort: SEARCH_MATCH) { title { romaji english } synonyms coverImage { large } } }`).join(" ")} }`, variables: Object.fromEntries(shows.map((s, i) => [`v${i}`, s.title])) };
 }
-/** The cover addresses in AniList's answer. Searching by name nearly always finds something, so a manga's cover only counts when the name is the same. */
+/** The cover addresses in AniList's answer: empty for a title with no cover, and missing for one it said nothing about. Searching by name nearly always finds something, so a manga's cover only counts when the name is the same. */
 export function addresses(page: Page, shows: MapShow[], data: unknown): Map<number, string> {
   const pages = (data ?? {}) as Record<string, { media?: Found[] | null } | null>, found = new Map<number, string>();
   shows.forEach((s, i) => {
+    const media = (page === "anime" ? pages.Page : pages[`m${i}`])?.media;
+    if (!Array.isArray(media)) return;
     const mine = new Set([s.title, ...(s.alt ?? [])].map(plain)), named = (m: Found) => [m?.title?.english, m?.title?.romaji, ...(Array.isArray(m?.synonyms) ? m.synonyms : [])].some((t) => typeof t === "string" && mine.has(plain(t)));
-    const url = (page === "anime" ? pages.Page : pages[`m${i}`])?.media?.find((m) => (page === "anime" ? m?.id === s.id : named(m)))?.coverImage?.large;
-    if (typeof url === "string" && SAFE.test(url) && !BLANK.test(url)) found.set(s.id, url);
+    const url = media.find((m) => (page === "anime" ? m?.id === s.id : named(m)))?.coverImage?.large;
+    found.set(s.id, usable(url) ? url : "");
   });
   return found;
 }
 
-const seen = new Map<string, string>();       // kept while the page is open, so nothing is asked for twice
-let restUntil = 0;
+/** Opens the connections to AniList before they're needed. A browser soon drops one that goes unused, so taps and typing open them again. */
+const SITES = [["https://graphql.anilist.co", true], ["https://s4.anilist.co", false]] as const;       // questions carry no cookies, and that takes its own kind of connection
+let links: HTMLLinkElement[] | undefined, opened = 0;
+export function connect() {
+  if (Date.now() - opened < 5000) return;
+  opened = Date.now();
+  links ??= SITES.map(([href, plainly]) => Object.assign(document.createElement("link"), { rel: "preconnect", href, ...(plainly ? { crossOrigin: "anonymous" } : {}) }));
+  document.head.append(...links);
+}
 
-/** Finds the covers of the few titles on screen, in one request. The pictures then load from AniList, and none are kept. */
-export function useRealCovers(shows: MapShow[], page: Page, on: boolean): (id: number) => string | undefined {
-  const [round, next] = useState(0), need = on ? shows.filter((s) => !seen.has(`${page}${s.id}`)).slice(0, 25) : [], key = need.map((s) => s.id).join();
+/** Where a cover is, and the day AniList said so. An empty address means it has none. Day 0 means AniList never said, so that isn't kept. */
+export type Place = { at: string; day: number };
+const KEPT = "taste-map-covers-at", today = () => Math.floor(Date.now() / 86_400_000);
+/** Addresses this browser kept from before, checked one by one. They last a month, or a week for a title that had no cover. */
+export const readPlaces = (kept: unknown, day: number) => new Map((Array.isArray(kept) ? kept : []).flatMap((r: unknown): [string, Place][] => {
+  const [key, at, since] = Array.isArray(r) ? r as unknown[] : [], age = day - Number(since);
+  return typeof key === "string" && (at === "" || usable(at)) && Number.isInteger(since) && age >= 0 && age < (at ? 30 : 7) ? [[key, { at, day: Number(since) }]] : [];
+}));
+export const toKeep = (places: Map<string, Place>) => [...places].filter(([, p]) => p.day > 0).slice(-400).map(([key, p]) => [key, p.at, p.day]);
+let kept: Map<string, Place> | undefined;
+const places = () => (kept ??= readPlaces(read(KEPT), today()));
+/** A picture that no longer loads may have moved, so its address is asked for again next time. */
+function forget(url: string) {
+  for (const [key, p] of places()) if (p.at === url) places().set(key, { at: "", day: 0 });
+  write(KEPT, toKeep(places())); tell();
+}
+
+const asking = new Set<string>(), listening = new Set<() => void>();
+let round = 0, restUntil = 0, moved = 0;
+const listen = (l: () => void) => { listening.add(l); return () => { listening.delete(l); }; }, tell = () => { round++; for (const l of listening) l(); };
+
+/** Asks AniList where these covers are. If the list changes meanwhile, the answer still counts: it's nearly here, and those titles often come back. */
+async function ask(page: Page, shows: MapShow[]) {
+  const keys = shows.map((s) => `${page}${s.id}`);
+  for (const k of keys) asking.add(k);
+  const res = await fetch("https://graphql.anilist.co", { method: "POST", signal: AbortSignal.timeout(15_000), headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(question(page, shows)) }).catch(() => null);
+  const found = res?.ok ? addresses(page, shows, (await res.json().catch(() => null) as { data?: unknown } | null)?.data) : null;
+  for (const k of keys) asking.delete(k);
+  if (found) { for (const s of shows) places().set(`${page}${s.id}`, { at: found.get(s.id) ?? "", day: found.has(s.id) ? today() : 0 }); write(KEPT, toKeep(places())); }
+  else { restUntil = Date.now() + 60_000; setTimeout(tell, 61_000); }      // busy or offline: the drawn covers stay, and it tries again in a minute
+  tell();
+}
+
+/**
+ * Finds the covers of the few titles on screen, in one question. The pictures then load from AniList. This browser keeps their addresses, never the pictures.
+ * It asks straight away, unless the list is still changing: `settled` is false until the ratings have loaded, because the first list gives way to a better one then.
+ */
+export function useRealCovers(shows: MapShow[], page: Page, on: boolean, settled: boolean): (id: number) => string | undefined {
+  const now = useSyncExternalStore(listen, () => round), need = on ? shows.filter((s) => !places().has(`${page}${s.id}`) && !asking.has(`${page}${s.id}`)).slice(0, 25) : [], key = need.map((s) => s.id).join();
   useEffect(() => {
     if (!key || Date.now() < restUntil) return;
-    const stop = new AbortController(), wait = setTimeout(async () => {
-      const res = await fetch("https://graphql.anilist.co", { method: "POST", signal: stop.signal, headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(question(page, need)) }).catch(() => null);
-      if (stop.signal.aborted) return;
-      if (!res?.ok) { restUntil = Date.now() + 60_000; setTimeout(() => next((n) => n + 1), 61_000); return; }      // busy or offline: the drawn covers stay, and it tries again in a minute
-      const found = addresses(page, need, (await res.json().catch(() => null) as { data?: unknown } | null)?.data);
-      for (const s of need) seen.set(`${page}${s.id}`, found.get(s.id) ?? "");
-      next((n) => n + 1);
-    }, 250);
-    return () => { clearTimeout(wait); stop.abort(); };
-  }, [key, page, round]);
-  return (id) => (on && seen.get(`${page}${id}`)) || undefined;
+    const calm = settled && Date.now() - moved > 1000;
+    if (settled) moved = Date.now();
+    const wait = setTimeout(() => void ask(page, need), calm ? 0 : 250);
+    return () => clearTimeout(wait);
+  }, [key, page, now, settled]);
+  useEffect(() => {
+    if (!on) return;
+    const acts = ["pointerdown", "keydown"] as const;
+    connect(); for (const a of acts) addEventListener(a, connect, { passive: true });
+    return () => { for (const a of acts) removeEventListener(a, connect); };
+  }, [on]);
+  return (id) => (on && places().get(`${page}${id}`)?.at) || undefined;
 }

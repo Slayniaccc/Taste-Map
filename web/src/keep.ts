@@ -7,7 +7,9 @@ export type Party = Person[];
 export const MOST_FRIENDS = 5;
 export const you = (picks: number[] = [], seen: number[] = [], not: number[] = []): Person => ({ name: "You", picks, seen, not });
 
-const read = (key: string): unknown => { try { return JSON.parse(localStorage.getItem(key) ?? "null"); } catch { return null; } };
+export const read = (key: string): unknown => { try { return JSON.parse(localStorage.getItem(key) ?? "null"); } catch { return null; } };
+/** For things that only save time, so it doesn't matter if this one can't. */
+export const write = (key: string, value: unknown) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private window, or full */ } };
 const numbers = (v: unknown, most: number) => (Array.isArray(v) ? [...new Set(v.filter((n): n is number => Number.isSafeInteger(n) && n > 0))].slice(0, most) : []);
 
 /** Saved favourites, checked piece by piece, so one damaged value doesn't lose the rest. */

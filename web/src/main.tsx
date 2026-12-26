@@ -2,7 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { createRoot } from "react-dom/client";
 import { App } from "./app";
 import type { Page } from "./code";
-import { loadParty, saveParty, you, type Party } from "./keep";
+import { connect } from "./cover";
+import { flag, loadParty, saveParty, you, type Party } from "./keep";
 import { readMap, type BaseMap } from "./map";
 import type { Person } from "./suggest";
 import "./style.css";
@@ -60,4 +61,5 @@ function Pages({ first }: { first: Opening }) {
 
 const root = createRoot(document.getElementById("root")!);
 document.documentElement.dataset.page = wanted();
+if (flag("taste-map-covers", true)) connect();
 opening().then((first) => root.render(<Pages first={first} />), () => root.render(<p className="wait" role="alert">The chart didn't load. Refresh to try again.</p>));

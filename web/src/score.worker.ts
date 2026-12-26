@@ -4,7 +4,8 @@ import { compare, readLinks, suggest, trustIn, type Filter, type LinkFile, type 
 import { buildVectors } from "./taste";
 
 export type Question = { map?: BaseMap; links?: LinkFile; people: Person[]; filter: Filter; surprise: number; ends?: [from: number, to: number] };
-export type Answer = { recs: Pick[]; together: (Together | null)[]; route: Stop[] | null };
+/** `rated` is false for a list made before the ratings arrived. */
+export type Answer = { recs: Pick[]; together: (Together | null)[]; route: Stop[] | null; rated: boolean };
 let ready: Ready | null = null;
 
 self.onmessage = (e: MessageEvent<Question>) => {
@@ -13,5 +14,5 @@ self.onmessage = (e: MessageEvent<Question>) => {
   if (links && ready) { ready.links = readLinks(links); ready.trust = trustIn(links); ready.until = links.until; }
   if (!ready) return;
   const r = ready, [you, ...friends] = people;
-  self.postMessage({ recs: suggest(r, people, filter, surprise), together: friends.map((f) => (you ? compare(r, you, f) : null)), route: ends ? route(r, ...ends) : null } satisfies Answer);
+  self.postMessage({ recs: suggest(r, people, filter, surprise), together: friends.map((f) => (you ? compare(r, you, f) : null)), route: ends ? route(r, ...ends) : null, rated: !!r.links } satisfies Answer);
 };

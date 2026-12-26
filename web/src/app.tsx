@@ -33,7 +33,7 @@ export function App({ page, map, start, note, focus, elsewhere, onParty, onOpen,
   const byId = useMemo(() => new Map(map.shows.map((s) => [s.id, s])), [map]);
   const [party, setParty] = useState<Party>(start);
   const [active, setActive] = useState(0);                         // who the search and the buttons are picking for
-  const [answer, setAnswer] = useState<Answer>({ recs: [], together: [], route: null });
+  const [answer, setAnswer] = useState<Answer>({ recs: [], together: [], route: null, rated: false });
   const [selected, setSelected] = useState<number | null>(focus);
   const [ready, setReady] = useState(false);
   const [query, setQuery] = useState("");
@@ -46,7 +46,7 @@ export function App({ page, map, start, note, focus, elsewhere, onParty, onOpen,
   const [scoringFailed, setScoringFailed] = useState(false), [fans, setFans] = useState<LinkFile | null>(null), asked = useRef<Question>({ people: [], filter: EVERYTHING, surprise: 0 });
   const [series, setSeries] = useState<Map<number, number>>(new Map());
   const host = useRef<HTMLDivElement>(null), galaxy = useRef<Galaxy | null>(null), worker = useRef<Worker | null>(null), search = useRef<HTMLInputElement>(null);
-  const who = party[active] ?? party[0]!, picks = who.picks, mine = active === 0, { recs, together, route: stops } = answer;
+  const who = party[active] ?? party[0]!, picks = who.picks, mine = active === 0, { recs, together, route: stops, rated } = answer;
   const colours = words.look.people.map(hex);
 
   useEffect(() => {
@@ -113,7 +113,7 @@ export function App({ page, map, start, note, focus, elsewhere, onParty, onOpen,
   /** Favourites from the other page that are here too. */
   const carry = mine ? elsewhere.filter((id) => byId.has(id)) : [];
   const turned = who.not ?? [], full = picks.length >= LIMIT, anyone = party.some((p) => p.picks.length > 0), group = party.filter((p) => p.picks.length > 0).length > 1, narrowed = JSON.stringify(filter) !== JSON.stringify(EVERYTHING);
-  const cover = useRealCovers([...(show ? [show] : []), ...recs.flatMap((r) => byId.get(r.id) ?? [])], page, real);
+  const cover = useRealCovers([...(show ? [show] : []), ...recs.flatMap((r) => byId.get(r.id) ?? [])], page, real, rated || page === "manga");
   const themes = (t: string[]) => (t.length ? list.format(t.map((x) => x.toLowerCase())) : "a similar feel");
   const why = (r: Pick) => (group ? r.because.map((b) => `For ${b.who === 0 ? "you" : party[b.who]?.name}, ${b.fans ? `fans of ${byId.get(b.id)!.title} also liked it` : `it's close to ${byId.get(b.id)!.title} (${themes(b.themes.slice(0, 2))})`}.`).join(" ")
     : `Because ${r.because[0]!.who === 0 ? "you like" : `${party[r.because[0]!.who]?.name} likes`} ${byId.get(r.because[0]!.id)!.title}: ${r.because[0]!.fans ? `its fans also liked this${r.because[0]!.themes.length ? `, and both have ${themes(r.because[0]!.themes)}` : ""}` : `both have ${themes(r.because[0]!.themes)}`}.`);
